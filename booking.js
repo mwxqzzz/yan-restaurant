@@ -9,6 +9,11 @@
   const result = document.querySelector('#booking-result');
   const status = document.querySelector('#booking-status');
   const {date, time, phone, guestName, guests} = form.elements;
+  const guestChoices = form.querySelector('.booking-guests');
+  const timeSlots = form.querySelector('.booking-slots');
+  const moveProgress = makeSlidingChoice(form.querySelector('.booking-progress'), () => progress[currentStep]);
+  const moveGuest = makeSlidingChoice(guestChoices, () => guestChoices.querySelector('input:checked')?.parentElement);
+  const moveTime = makeSlidingChoice(timeSlots, () => timeSlots.querySelector('[aria-pressed="true"]'));
   const buttonLabels = ['Выбрать дату и время', 'Перейти к контактам', 'Показать демо-заявку'];
   const minskFormat = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -42,13 +47,32 @@
     time.replaceChildren(...options);
     time.value = options.some(option => option.value === previous) ? previous : '';
     time.setCustomValidity(options.length === 1 && date.value ? 'Выберите другую дату' : '');
+    const slots = options.slice(1).map(option => option.value);
+    const existing = Array.from(timeSlots.querySelectorAll('button'));
+    if (slots.join() !== existing.map(button => button.value).join()) {
+      existing.forEach(button => button.remove());
+      slots.forEach(slot => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.value = slot;
+        button.textContent = slot;
+        timeSlots.append(button);
+      });
+    }
+    timeSlots.hidden = slots.length === 0;
+    syncTimeSlots();
+  }
+
+  function syncTimeSlots() {
+    timeSlots.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.value === time.value));
+    moveTime();
   }
 
   function focusHeading(heading) {
     heading.focus({preventScroll: true});
     const bounds = heading.getBoundingClientRect();
     if (bounds.top < 84 || bounds.bottom > innerHeight - 12) {
-      heading.scrollIntoView({block: 'center', behavior: 'instant'});
+      heading.scrollIntoView({block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
     }
   }
 
@@ -63,6 +87,13 @@
     });
     back.hidden = index === 0;
     next.textContent = buttonLabels[index];
+    moveProgress();
+    moveGuest();
+    moveTime();
+    if (focus && !reducedMotion.matches) {
+      steps[index].animate([{opacity: .22, translate: '0 8px'}, {opacity: 1, translate: 'none'}],
+        {duration: 420, easing: 'cubic-bezier(.22,1,.36,1)'});
+    }
     if (focus) focusHeading(steps[index].querySelector('legend'));
   }
 
@@ -81,6 +112,17 @@
   }
 
   date.addEventListener('change', updateTimeOptions);
+  guestChoices.addEventListener('change', moveGuest);
+  time.addEventListener('change', syncTimeSlots);
+  reducedMotion.addEventListener('change', event => {
+    if (event.matches) steps.forEach(step => step.getAnimations().forEach(animation => animation.finish()));
+  });
+  timeSlots.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    time.value = button.value;
+    syncTimeSlots();
+  });
   phone.addEventListener('input', () => phone.setCustomValidity(''));
   guestName.addEventListener('input', () => guestName.setCustomValidity(''));
   back.addEventListener('click', () => selectStep(currentStep - 1));

@@ -7,10 +7,10 @@
   <title>YAN | Современная китайская кухня</title>
   <link rel="icon" href="assets/yan.svg" type="image/svg+xml">
   <link rel="preload" href="assets/hero.webp" as="image">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=motion">
   <script defer src="menu-data.js"></script>
-  <script defer src="app.js"></script>
-  <script defer src="booking.js"></script>
+  <script defer src="app.js?v=motion"></script>
+  <script defer src="booking.js?v=motion"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
@@ -43,7 +43,7 @@
       <div class="hero-art" aria-hidden="true"><img src="assets/hero.webp" alt="" fetchpriority="high" width="1672" height="941"></div>
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <h1 id="hero-title">Китайская кухня<br>у Свислочи</h1>
+          <h1 id="hero-title">Китайская кухня<br>на Немиге</h1>
           <p class="hero-description">Горячий вок, димсамы ручной лепки и чай для долгого ужина у Немиги</p>
           <div class="hero-actions"><a class="button primary" href="#booking">Забронировать столик</a><a class="button outline" href="#menu">Смотреть меню</a></div>
         </div>
@@ -57,17 +57,18 @@
     </section>
     <section class="atmosphere light" id="atmosphere" aria-labelledby="atmosphere-title">
       <div class="wrap">
-        <div class="section-head reveal"><h2 id="atmosphere-title">Зал с тёплым светом<br>и терраса у реки</h2></div>
-        <div class="gallery reveal">
-          <button type="button" class="gallery-item" data-photo="0" aria-label="Увеличить фотографию основного зала"><img src="assets/room.webp" alt="Зал ресторана с янтарными светильниками и мебелью из тёмного дерева" width="1200" height="800" loading="lazy"><span>Основной зал <b aria-hidden="true">+</b></span></button>
-          <button type="button" class="gallery-item" data-photo="1" aria-label="Увеличить фотографию террасы"><img src="assets/terrace.webp" alt="Столики и фонари на террасе у реки в сумерках" width="1200" height="800" loading="lazy"><span>Летняя терраса <b aria-hidden="true">+</b></span></button>
+        <div class="section-head reveal"><h2 id="atmosphere-title">Зал с тёплым светом<br>и <em>терраса у реки</em></h2></div>
+        <div class="gallery">
+          <button type="button" class="gallery-item reveal" data-photo="0" aria-label="Увеличить фотографию основного зала"><img src="assets/room.webp" alt="Зал ресторана с янтарными светильниками и мебелью из тёмного дерева" width="1200" height="800" loading="lazy"><span>Основной зал <b aria-hidden="true">+</b></span></button>
+          <button type="button" class="gallery-item reveal" data-photo="1" aria-label="Увеличить фотографию террасы"><img src="assets/terrace.webp" alt="Столики и фонари на террасе у реки в сумерках" width="1200" height="800" loading="lazy"><span>Летняя терраса <b aria-hidden="true">+</b></span></button>
+          <button type="button" class="gallery-item reveal" data-photo="2" aria-label="Увеличить фотографию столика у окна"><img src="assets/window-table.webp" alt="Столик на двоих у окна в тёплом свете" width="1200" height="800" loading="lazy"><span>Столик у окна <b aria-hidden="true">+</b></span></button>
         </div>
       </div>
     </section>
     <section class="featured dark" id="featured" aria-labelledby="featured-title">
       <div class="wrap featured-grid">
         <div class="featured-copy">
-          <h2 id="featured-title">Вок с уткой, <em>димсамы и роллы</em></h2>
+          <h2 id="featured-title" class="reveal">Пять блюд <em>на пробу</em></h2>
           <div class="dish-details" aria-live="polite" aria-atomic="true">
             <h3 id="dish-name">Вок с уткой</h3>
             <p id="dish-description">Яичная лапша, утка с румяной кожей, сладковатый соус хойсин и свежий чили</p>
@@ -75,18 +76,18 @@
           </div>
           <div class="featured-actions">
             <div class="controls">
-              <button class="icon-button" type="button" data-dish-step="-1" aria-label="Предыдущее блюдо"><svg><use href="#left"/></svg></button>
-              <button class="icon-button" type="button" data-dish-step="1" aria-label="Следующее блюдо"><svg><use href="#right"/></svg></button>
-              <button class="icon-button quiet" type="button" id="dish-toggle" aria-label="Приостановить смену блюд"><svg><use href="#pause"/></svg></button>
+              <div class="dish-pagination" aria-label="Выбрать блюдо"></div>
             </div>
-            <a class="text-link" href="#menu">Посмотреть всё меню</a>
+            <a class="button outline" href="#menu">Всё меню <svg aria-hidden="true"><use href="#right"/></svg></a>
           </div>
         </div>
-        <div class="dish-stage" id="dish-stage" aria-label="Карусель фирменных блюд" aria-roledescription="карусель">
+        <div class="dish-stage" id="dish-stage" role="region" aria-label="Карусель фирменных блюд" aria-roledescription="карусель">
           <div class="orbit" aria-hidden="true"></div>
+          <button class="plate" type="button" data-dish="0" aria-label="Вок с уткой" aria-current="true" style="--x:50%;--y:64%;--scale:1;--rotation:0deg;--depth:4"><img src="assets/wok.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="1" aria-label="Димсамы с креветкой" style="--x:25%;--y:30%;--scale:.58;--rotation:-22deg;--depth:2"><img src="assets/dimsum.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="2" aria-label="Ролл с лососем и юдзу" style="--x:75%;--y:30%;--scale:.58;--rotation:22deg;--depth:2"><img src="assets/salmon.webp" width="700" height="700" alt="" loading="lazy"></button>
-          <button class="plate" type="button" data-dish="0" aria-label="Вок с уткой" aria-current="true" style="--x:50%;--y:64%;--scale:1;--rotation:0deg;--depth:4"><img src="assets/wok.webp" width="700" height="700" alt="" loading="lazy"></button>
+          <button class="plate" type="button" data-dish="3" aria-label="Сибас на пару"><img src="assets/seabass.webp" width="700" height="700" alt="" loading="lazy"></button>
+          <button class="plate" type="button" data-dish="4" aria-label="Кунжутные шарики"><img src="assets/sesame.webp" width="700" height="700" alt="" loading="lazy"></button>
         </div>
       </div>
     </section>
@@ -97,12 +98,12 @@
           <p>Пройдите демо-бронирование для компании до 8 гостей</p>
         </div>
         <form class="booking-form reveal" id="booking-form" aria-describedby="booking-note" hidden novalidate>
-          <div class="booking-progress" aria-label="Шаг бронирования">
+          <div class="booking-progress sliding-choice" aria-label="Шаг бронирования">
             <span aria-current="step">Компания</span><span>Дата и время</span><span>Контакты</span>
           </div>
           <fieldset class="booking-step">
             <legend tabindex="-1">Сколько будет гостей?</legend>
-            <div class="booking-guests">
+            <div class="booking-guests sliding-choice">
               <label><input type="radio" name="guests" value="1"><span>1</span></label>
               <label><input type="radio" name="guests" value="2" checked><span>2</span></label>
               <label><input type="radio" name="guests" value="3"><span>3</span></label>
@@ -119,6 +120,7 @@
               <label>Дата<input type="date" name="date" required></label>
               <label>Время<select name="time" required><option value="">Выбрать время</option></select></label>
             </div>
+            <div class="booking-slots sliding-choice" role="group" aria-label="Доступное время" hidden></div>
           </fieldset>
           <fieldset class="booking-step" hidden disabled>
             <legend tabindex="-1">Как к вам обращаться?</legend>
@@ -146,9 +148,9 @@
       <div class="wrap reveal">
         <h2 id="after-booking-title">Что будет после демо-заявки</h2>
         <ol class="booking-timeline">
-          <li><h3>Сводка на экране</h3><p>Увидите дату, время и число гостей</p></li>
-          <li><h3>Контакты в браузере</h3><p>После завершения форма очищает имя и телефон</p></li>
-          <li><h3>Ещё один визит</h3><p>Запустите форму заново, чтобы попробовать другой вариант</p></li>
+          <li class="reveal"><svg aria-hidden="true"><use href="#file"/></svg><h3>Сводка на экране</h3><p>Увидите дату, время и число гостей</p></li>
+          <li class="reveal"><svg aria-hidden="true"><use href="#close"/></svg><h3>Контакты в браузере</h3><p>После завершения форма очищает имя и телефон</p></li>
+          <li class="reveal"><svg aria-hidden="true"><use href="#clock"/></svg><h3>Ещё один визит</h3><p>Запустите форму заново, чтобы попробовать другой вариант</p></li>
         </ol>
       </div>
     </section>
@@ -156,14 +158,14 @@
       <div class="wrap signature-grid">
         <div class="assembly" id="assembly" aria-hidden="true">
           <div class="assembly-orbit"></div>
-          <div class="empty-plate"></div>
+          <img class="empty-plate" src="assets/empty-wok-plate.webp" alt="" width="700" height="700" loading="lazy">
           <img class="assembled" src="assets/wok.webp" alt="" width="700" height="700" loading="lazy">
-          <img class="ingredient" src="assets/ingredient-1.webp" alt="" loading="lazy" style="--a:-162deg;--b:92deg;--r:-38deg;--size:35%;--delay:0ms">
-          <img class="ingredient" src="assets/ingredient-2.webp" alt="" loading="lazy" style="--a:-92deg;--b:138deg;--r:60deg;--size:16%;--delay:95ms">
-          <img class="ingredient" src="assets/ingredient-3.webp" alt="" loading="lazy" style="--a:-33deg;--b:205deg;--r:38deg;--size:28%;--delay:155ms">
-          <img class="ingredient" src="assets/ingredient-4.webp" alt="" loading="lazy" style="--a:22deg;--b:264deg;--r:75deg;--size:19%;--delay:245ms">
-          <img class="ingredient" src="assets/ingredient-5.webp" alt="" loading="lazy" style="--a:88deg;--b:322deg;--r:-24deg;--size:30%;--delay:320ms">
-          <img class="ingredient" src="assets/ingredient-6.webp" alt="" loading="lazy" style="--a:151deg;--b:412deg;--r:30deg;--size:14%;--delay:390ms">
+          <img class="ingredient" src="assets/ingredient-1.webp" alt="" loading="lazy" style="--size:37%">
+          <img class="ingredient" src="assets/ingredient-2.webp" alt="" loading="lazy" style="--size:16%">
+          <img class="ingredient" src="assets/ingredient-3.webp" alt="" loading="lazy" style="--size:28%">
+          <img class="ingredient" src="assets/ingredient-4.webp" alt="" loading="lazy" style="--size:16%">
+          <img class="ingredient" src="assets/ingredient-5.webp" alt="" loading="lazy" style="--size:31%">
+          <img class="ingredient" src="assets/ingredient-6.webp" alt="" loading="lazy" style="--size:14%">
           <span class="ingredient-label label-chili">Чили</span>
           <span class="ingredient-label label-duck">Утка</span>
           <span class="ingredient-label label-noodles">Яичная лапша</span>
@@ -171,7 +173,7 @@
         </div>
         <div class="signature-copy reveal">
           <h2 id="signature-title">Как мы собираем <em>вок с уткой</em></h2>
-          <p>К яичной лапше в соусе хойсин добавляем утку, чили, зелёный лук и кунжут</p>
+          <p>Яичная лапша в соусе хойсин, утка с румяной кожей, чили, зелёный лук и кунжут</p>
           <button class="button outline replay" id="replay" type="button"><svg><use href="#play"/></svg> Повторить сборку</button>
         </div>
       </div>
@@ -183,7 +185,7 @@
           <a class="button light-outline" href="menu.pdf" target="_blank" rel="noopener"><svg><use href="#file"/></svg> Открыть PDF</a>
         </div>
         <div class="menu-tools">
-          <div id="menu-categories" class="tabs" aria-label="Категории блюд"></div>
+          <div id="menu-categories" class="tabs sliding-choice" role="group" aria-label="Категории блюд"></div>
           <label class="menu-search"><svg><use href="#search"/></svg><input type="search" id="menu-search" placeholder="Найти блюдо" aria-label="Поиск по меню" autocomplete="off"></label>
         </div>
         <div id="menu-results" class="menu-results" aria-live="polite"></div>
@@ -196,17 +198,17 @@
           <h2>Один стол для <em>разных поводов</em></h2>
           <p>Закажите несколько блюд на общий стол и заварите улун в глиняном чайнике</p>
         </div>
-        <div class="occasion-grid reveal">
-          <div><span aria-hidden="true" class="occasion-icon">◌</span><div><strong>Вечер вдвоём</strong><span>Уютные столики у окна</span></div></div>
-          <div><span aria-hidden="true" class="occasion-icon">◎</span><div><strong>Семейный ужин</strong><span>Блюда на общий стол</span></div></div>
-          <div><span aria-hidden="true" class="occasion-icon">◇</span><div><strong>Встреча с друзьями</strong><span>Терраса у Свислочи</span></div></div>
+        <div class="occasion-grid">
+          <article class="reveal"><img src="assets/window-table.webp" alt="" loading="lazy"><div><h3>Вечер вдвоём</h3><p>Столик у окна и чай на двоих</p></div></article>
+          <article class="reveal"><img src="assets/room.webp" alt="" loading="lazy"><div><h3>Семейный ужин</h3><p>Димсамы и вок на общий стол</p></div></article>
+          <article class="reveal"><img src="assets/terrace.webp" alt="" loading="lazy"><div><h3>Встреча с друзьями</h3><p>Летний вечер на террасе у реки</p></div></article>
         </div>
       </div>
     </section>
     <section class="reviews light" aria-labelledby="reviews-title">
       <div class="wrap">
-        <div class="section-head reveal"><h2 id="reviews-title">Примеры отзывов</h2><div class="controls"><button class="icon-button" type="button" data-review-step="-1" aria-label="Предыдущий отзыв"><svg><use href="#left"/></svg></button><button class="icon-button" type="button" data-review-step="1" aria-label="Следующий отзыв"><svg><use href="#right"/></svg></button></div></div>
-        <div class="review-card reveal" id="review-card" aria-live="polite" aria-atomic="true"></div>
+        <div class="section-head reveal"><h2 id="reviews-title">Примеры отзывов</h2><div class="controls"><button class="icon-button" type="button" data-review-step="-1" aria-label="Предыдущий отзыв"><svg><use href="#left"/></svg></button><button class="icon-button" type="button" data-review-step="1" aria-label="Следующий отзыв"><svg><use href="#right"/></svg></button><button class="icon-button" type="button" id="reviews-toggle" aria-label="Приостановить прокрутку отзывов"><svg><use href="#pause"/></svg></button></div></div>
+        <div class="review-track reveal" id="review-track" aria-label="Карточки отзывов"></div>
         <div class="amenities reveal" aria-label="Удобства"><span>Wi-Fi</span><span>Стульчики для детей</span><span>Терраса в тёплый сезон</span></div>
       </div>
     </section>
@@ -260,6 +262,12 @@
   </details>
   <dialog class="photo-dialog" id="photo-dialog" aria-label="Фотография интерьера">
     <div class="dialog-inner"><button class="icon-button dialog-close" type="button" aria-label="Закрыть фото"><svg><use href="#close"/></svg></button><img alt=""><div class="dialog-bar"><button class="icon-button" type="button" data-photo-step="-1" aria-label="Предыдущее фото"><svg><use href="#left"/></svg></button><p></p><button class="icon-button" type="button" data-photo-step="1" aria-label="Следующее фото"><svg><use href="#right"/></svg></button></div></div>
+  </dialog>
+  <dialog class="review-dialog" id="review-dialog" aria-labelledby="review-dialog-name">
+    <button class="icon-button review-close" type="button" aria-label="Закрыть отзыв"><svg><use href="#close"/></svg></button>
+    <div class="review-person"><img alt="" width="54" height="54"><strong id="review-dialog-name"></strong><span class="stars"></span></div>
+    <blockquote></blockquote>
+    <p></p>
   </dialog>
 </body>
 </html>
