@@ -147,9 +147,11 @@ function paintDishes() {
   plates.forEach((plate, index) => {
     const angle = (index - dishPosition) * 2 * Math.PI / plates.length;
     const depth = (1 + Math.cos(angle)) / 2;
-    const x = width * (.5 + .37 * Math.sin(angle));
+    const x = width * (.5 + .425 * Math.sin(angle));
     const y = height * (.17 + .45 * depth);
-    plate.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${.37 + .63 * depth}) rotate(${Math.sin(angle) * 15}deg)`;
+    // At equal depth, adjacent rims must clear each other before the layers swap.
+    const scale = .28 + .72 * depth ** 3;
+    plate.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale}) rotate(${Math.sin(angle) * 15}deg)`;
     plate.style.setProperty('--plate-blur', depth > .996 ? 'none' : `blur(${(1 - depth) * 6}px) brightness(${.69 + depth * .31})`);
     plate.style.zIndex = Math.round(depth * 100);
     plate.classList.add('positioned');
@@ -602,96 +604,116 @@ const reviewCards = reviews.map(review => {
   return card;
 });
 
-const reviewLayout = matchMedia('(max-width: 760px)');
-const reviewVelocity = [1, -1];
-let reviewFrame = 0;
-let reviewDrag;
-let lastReviewInput = 0;
-let reviewsVisible = false;
 
-function stopReviews() {
-  cancelAnimationFrame(reviewFrame);
-  reviewFrame = 0;
-}
-function startReviews() {
-  stopReviews();
-  if (!reviewsVisible || reducedMotion.matches || reviewWindow.matches(':hover') ||
-      reviewWindow.contains(document.activeElement) || document.hidden || Date.now() - lastReviewInput < 5000) return;
-  const tracks = reviewTracks.filter(track => !track.hidden);
-  const start = performance.now();
-  const origins = tracks.map(track => track.scrollLeft);
-  function drift(time) {
-    const progress = Math.min(1, (time - start) / 4800);
-    const easing = .5 - Math.cos(progress * Math.PI) / 2;
-    tracks.forEach((track, index) => {
-      const end = track.scrollWidth - track.clientWidth;
-      const direction = origins[index] <= 1 ? 1 : origins[index] >= end - 1 ? -1 : reviewVelocity[index];
-      const distance = (reviewLayout.matches ? track.firstElementChild.offsetWidth + 9 : 128) * easing;
-      track.scrollLeft = Math.min(end, Math.max(0, origins[index] + distance * direction));
-    });
-    reviewFrame = progress < 1 ? requestAnimationFrame(drift) : 0;
+const reviewLayout = matchMedia('(max-width: 760px)');
+const reviewHover = matchMedia('(hover: hover)');
+let reviewsVisible = false;
+const reviewMotion = reviewTracks.map((track, index) => {
+  let frame = 0;
+  let restart = 0;
+  let drag;
+  let direction = index === 0 ? 1 : -1;
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(restart);
+    frame = 0;
+    restart = 0;
   }
-  reviewFrame = requestAnimationFrame(drift);
+  function start() {
+    if (frame || restart || !reviewsVisible || track.hidden || reducedMotion.matches ||
+        document.hidden || (reviewHover.matches && track.matches(':hover')) ||
+        track.contains(document.activeElement) || drag?.moved) return;
+    const end = track.scrollWidth - track.clientWidth;
+    if (end <= 0) return;
+    const origin = Math.max(0, Math.min(end, track.scrollLeft));
+    if (origin <= 1) direction = 1;
+    if (origin >= end - 1) direction = -1;
+    const stride = reviewLayout.matches ? track.firstElementChild.offsetWidth + 9 : 128;
+    const distance = Math.min(stride, direction > 0 ? end - origin : origin);
+    const started = performance.now();
+    function drift(time) {
+      const progress = Math.min(1, (time - started) / 4800);
+      const eased = .5 - Math.cos(progress * Math.PI) / 2;
+      track.scrollLeft = origin + direction * distance * eased;
+      frame = progress < 1 ? requestAnimationFrame(drift) : 0;
+      if (!frame && !reviewLayout.matches) start();
+    }
+    frame = requestAnimationFrame(drift);
+  }
+  function interrupt() {
+    stop();
+    restart = setTimeout(() => {
+      restart = 0;
+      start();
+    }, 5000);
+  }
+
+  track.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') stop(); });
+  track.addEventListener('pointerleave', start);
+  track.addEventListener('focusin', stop);
+  track.addEventListener('focusout', event => {
+    if (!track.contains(event.relatedTarget)) queueMicrotask(start);
+  });
+  track.addEventListener('wheel', event => {
+    if (event.deltaX || event.shiftKey) interrupt();
+  }, {passive: true});
+  track.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    interrupt();
+    track.scrollBy({left: event.key === 'ArrowRight' ? 200 : -200, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+  });
+  track.addEventListener('pointerdown', event => {
+    interrupt();
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag = {id: event.pointerId, x: event.clientX, left: track.scrollLeft, moved: false};
+  });
+  track.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.id || event.buttons !== 1) return;
+    const distance = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(distance) < 7) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      track.setPointerCapture(event.pointerId);
+      track.classList.add('is-dragging');
+    }
+    track.scrollLeft = drag.left - distance;
+  });
+  function finishDrag(event) {
+    if (event.pointerId !== drag?.id) return;
+    track.classList.remove('is-dragging');
+    drag = null;
+  }
+  track.addEventListener('pointerup', finishDrag);
+  track.addEventListener('pointercancel', finishDrag);
+  track.addEventListener('lostpointercapture', event => {
+    if (event.target === track) finishDrag(event);
+  });
+  return {start, stop};
+});
+
+function refreshReviewMotion() {
+  reviewMotion.forEach(({start, stop}) => {
+    stop();
+    start();
+  });
 }
 function arrangeReviewTracks() {
   const mobile = reviewLayout.matches;
   reviewCards.forEach((card, index) => reviewTracks[mobile || index < 5 ? 0 : 1].append(card));
   reviewTracks[1].hidden = mobile;
   if (!mobile) reviewTracks[1].scrollLeft = reviewTracks[1].scrollWidth;
-  if (reviewsVisible) startReviews();
+  refreshReviewMotion();
 }
 reviewLayout.addEventListener('change', arrangeReviewTracks);
-reducedMotion.addEventListener('change', startReviews);
+reducedMotion.addEventListener('change', refreshReviewMotion);
+document.addEventListener('visibilitychange', refreshReviewMotion);
 arrangeReviewTracks();
 
-function interruptReviews() {
-  stopReviews();
-  lastReviewInput = Date.now();
-}
-reviewWindow.addEventListener('focusin', interruptReviews);
-reviewWindow.addEventListener('pointerenter', stopReviews);
-reviewWindow.addEventListener('pointerleave', startReviews);
-reviewWindow.addEventListener('wheel', event => {
-  if (event.deltaX || event.shiftKey) interruptReviews();
-}, {passive: true});
-reviewWindow.addEventListener('keydown', event => {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-  const track = event.target.closest('.review-track');
-  if (!track) return;
-  event.preventDefault();
-  interruptReviews();
-  track.scrollBy({left: event.key === 'ArrowRight' ? 200 : -200, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
-});
-reviewTracks.forEach(track => {
-  track.addEventListener('pointerdown', event => {
-    interruptReviews();
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    reviewDrag = {track, id: event.pointerId, x: event.clientX, left: track.scrollLeft, moved: false};
-  });
-  track.addEventListener('pointermove', event => {
-    if (reviewDrag?.track !== track || event.pointerId !== reviewDrag.id) return;
-    if (event.buttons !== 1) { reviewDrag = null; return; }
-    const distance = event.clientX - reviewDrag.x;
-    if (!reviewDrag.moved && Math.abs(distance) < 7) return;
-    if (!reviewDrag.moved) {
-      reviewDrag.moved = true;
-      track.setPointerCapture(event.pointerId);
-      track.classList.add('is-dragging');
-    }
-    track.scrollLeft = reviewDrag.left - distance;
-  });
-  const finishDrag = () => {
-    track.classList.remove('is-dragging');
-    reviewDrag = null;
-  };
-  track.addEventListener('pointerup', finishDrag);
-  track.addEventListener('pointercancel', finishDrag);
-  track.addEventListener('lostpointercapture', finishDrag);
-});
 new IntersectionObserver(([entry]) => {
   reviewsVisible = entry.isIntersecting;
-  if (reviewsVisible) startReviews();
-  else stopReviews();
+  refreshReviewMotion();
 }, {threshold: .16}).observe(reviewWindow);
 
 one('.review-close', reviewDialog).addEventListener('click', () => reviewDialog.close());

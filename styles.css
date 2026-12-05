@@ -263,11 +263,10 @@ h3{font-size:clamp(1.9rem,3vw,2.8rem);line-height:1}
 .dish-stage{cursor:grab;user-select:none;min-width:0}
 .dish-stage.dragging,.dish-stage.dragging .plate{cursor:grabbing}
 .dish-stage .orbit{top:22%;height:44%;width:83%;left:8.5%;transform:none;mask-image:linear-gradient(180deg,#0003,black);pointer-events:none}
-.plate{width:min(62%,402px)}
+.plate{width:min(59%,402px)}
 .plate.positioned{opacity:1}
 .plate img{filter:blur(calc((1 - var(--plate-depth,1)) * 8px)) drop-shadow(0 16px 16px #100905b0);pointer-events:none;transition:scale .45s var(--ease-out)}
 .plate:hover img,.plate:focus-visible img{filter:blur(calc((1 - var(--plate-depth,1)) * 8px)) drop-shadow(0 16px 16px #100905b0);scale:1.04}
-.plate:focus-visible{z-index:101!important}
 .plate:not(.positioned):not([data-dish="0"]){visibility:hidden}
 
 .signature{overflow:clip;background:radial-gradient(ellipse at 33% 49%,#482b1e,#261a13 51%,#151210 84%)}
