@@ -46,6 +46,7 @@ document.addEventListener('click', event => {
 
 const hero = one('.hero');
 const heroImage = one('.hero-art img');
+const heroSteam = one('.hero-steam');
 const parallaxMedia = all('.gallery-item, .last-call');
 const quickAccess = one('.quick-access');
 const headerSections = all('main > section');
@@ -64,6 +65,7 @@ function updateScroll() {
   quickAccess.inert = !showQuickAccess && !quickAccess.contains(document.activeElement);
   if (!reducedMotion.matches) {
     heroImage.style.translate = `0 ${Math.min(scrollY * .12, 75)}px`;
+    heroSteam.style.translate = heroImage.style.translate;
     parallaxMedia.forEach(element => {
       const rect = element.getBoundingClientRect();
       if (rect.bottom < 0 || rect.top > innerHeight) return;
@@ -72,6 +74,7 @@ function updateScroll() {
     });
   } else {
     heroImage.style.translate = '';
+    heroSteam.style.translate = '';
   }
   scrubAssembly();
 }
@@ -147,14 +150,13 @@ function paintDishes() {
     const x = width * (.5 + .37 * Math.sin(angle));
     const y = height * (.17 + .45 * depth);
     plate.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${.37 + .63 * depth}) rotate(${Math.sin(angle) * 15}deg)`;
-    plate.style.setProperty('--plate-depth', depth);
-    plate.style.setProperty('--plate-blur', depth > .996 ? 'none' : `blur(${(1 - depth) * 7}px)`);
+    plate.style.setProperty('--plate-blur', depth > .996 ? 'none' : `blur(${(1 - depth) * 6}px) brightness(${.69 + depth * .31})`);
     plate.style.zIndex = Math.round(depth * 100);
     plate.classList.add('positioned');
   });
 }
 
-function chooseDish(index, immediate = false) {
+function chooseDish(index, immediate = false, releaseSpeed = 0) {
   const size = plates.length;
   const next = cycle(index, size);
   const previous = activeDish;
@@ -192,11 +194,18 @@ function chooseDish(index, immediate = false) {
   }
   const origin = dishPosition;
   const started = performance.now();
-  const duration = 520 + Math.min(Math.abs(dishTarget - origin), 2.5) * 175;
+  const distance = dishTarget - origin;
+  if (Math.abs(distance) < .001) {
+    dishPosition = dishTarget;
+    paintDishes();
+    return;
+  }
+  const duration = releaseSpeed ? 350 + Math.abs(distance) * 115 : 570 + Math.abs(distance) * 110;
+  const momentum = Math.min(2.8, Math.max(0, releaseSpeed * duration / distance));
   const turn = time => {
     const progress = Math.min(1, (time - started) / duration);
-    const easing = drag?.moved ? 1 - (1 - progress) ** 3 : (1 - Math.cos(progress * Math.PI)) / 2;
-    dishPosition = origin + (dishTarget - origin) * easing;
+    const easing = progress * progress * (3 - 2 * progress) + momentum * progress * (1 - progress) ** 2;
+    dishPosition = origin + distance * easing;
     paintDishes();
     if (progress < 1) dishFrame = requestAnimationFrame(turn);
   };
@@ -213,7 +222,8 @@ stage.addEventListener('keydown', event => {
 stage.addEventListener('dragstart', event => event.preventDefault());
 stage.addEventListener('pointerdown', event => {
   if (event.button !== 0 || !event.isPrimary) return;
-  drag = {id: event.pointerId, x: event.clientX, y: event.clientY, position: dishPosition, target: dishTarget, moved: false};
+  drag = {id: event.pointerId, x: event.clientX, y: event.clientY, position: dishPosition, target: dishTarget,
+    moved: false, lastX: event.clientX, lastAt: event.timeStamp, velocity: 0};
 });
 stage.addEventListener('pointermove', event => {
   if (!drag || drag.id !== event.pointerId) return;
@@ -222,28 +232,41 @@ stage.addEventListener('pointermove', event => {
     if (Math.abs(distance) < 9 || Math.abs(distance) < Math.abs(event.clientY - drag.y)) return;
     drag.moved = true;
     drag.position = dishPosition;
+    drag.x += Math.sign(distance) * 9;
     stage.setPointerCapture(event.pointerId);
     stage.classList.add('dragging');
     cancelAnimationFrame(dishFrame);
   }
+  const stride = stage.clientWidth * .44;
+  const elapsed = Math.max(8, event.timeStamp - drag.lastAt);
+  drag.velocity = drag.velocity * .35 - (event.clientX - drag.lastX) / (stride * elapsed) * .65;
+  drag.lastX = event.clientX;
+  drag.lastAt = event.timeStamp;
   if (reducedMotion.matches) return;
-  dishPosition = drag.position - distance / (stage.clientWidth * .34);
+  dishPosition = drag.position - (event.clientX - drag.x) / stride;
   paintDishes();
 });
 function settleDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
   if (drag.moved) {
     const distance = event.clientX - drag.x;
-    const step = Math.min(2, Math.round(Math.abs(distance) / (stage.clientWidth * .34)));
-    const destination = event.type === 'pointerup' && Math.abs(distance) > 26
-      ? drag.target - Math.sign(distance) * Math.max(1, step) : drag.target;
-    chooseDish(destination);
+    const speed = event.type === 'pointerup' && event.timeStamp - drag.lastAt < 85 ? drag.velocity : 0;
+    const direction = Math.sign(-distance);
+    const step = Math.max(1, Math.round(Math.abs(distance) / (stage.clientWidth * .44)));
+    const base = Math.round(drag.position);
+    const projected = Math.round(dishPosition + Math.max(-.65, Math.min(.65, speed * 105)));
+    const destination = event.type === 'pointerup' && Math.abs(distance) > 18
+      ? base + direction * Math.max(step, (projected - base) * direction) : drag.target;
+    chooseDish(destination, false, speed);
     stage.classList.remove('dragging');
   }
   drag = null;
 }
 stage.addEventListener('pointerup', settleDrag);
 stage.addEventListener('pointercancel', settleDrag);
+stage.addEventListener('lostpointercapture', event => {
+  if (event.target === stage) settleDrag(event);
+});
 new ResizeObserver(paintDishes).observe(stage);
 chooseDish(0, true);
 
@@ -260,12 +283,12 @@ const smooth = (from, to, value) => {
 };
 
 const ingredientGroups = [
-  {center: [-.30, -.27], size: 19, count: 7, row: 0},
-  {center: [.19, -.34], size: 6.4, count: 5, row: 2},
-  {center: [.32, -.01], size: 15, count: 4, row: 1},
-  {center: [.25, .31], size: 6.8, count: 6, row: 3},
-  {center: [-.11, .27], size: 19, count: 6, row: 0},
-  {center: [-.34, .18], size: 1.15, count: 12, row: null}
+  {center: [-.29, -.26], size: 17, count: 24, row: 0},
+  {center: [.19, -.33], size: 5.2, count: 10, row: 2},
+  {center: [.32, -.01], size: 12.6, count: 7, row: 1},
+  {center: [.25, .31], size: 5.6, count: 12, row: 3},
+  {center: [-.12, .26], size: 18, count: 23, row: 0},
+  {center: [-.34, .18], size: 1.1, count: 20, row: null}
 ];
 const ingredients = ingredientGroups.flatMap(({center, size, count, row}, group) =>
   Array.from({length: count}, (_, index) => {
@@ -273,33 +296,51 @@ const ingredients = ingredientGroups.flatMap(({center, size, count, row}, group)
     const spread = row === 1 ? .105 : row === 0 ? .080 : row === null ? .088 : .090;
     const bearing = index * 2.39996 + group * .73;
     const distance = spread * Math.sqrt((index + .7) / count);
-    const x = center[0] + (row === 1 ? (index - 1.5) * .041 : Math.cos(bearing) * distance);
-    const y = center[1] + (row === 1 ? (index - 1.5) * -.047 : Math.sin(bearing) * distance * .82);
-    const rotation = row === 1 ? -9 + index * 5 : Math.round(bearing * 57.3) % 360;
+    const x = center[0] + (row === 1 ? (index - 3) * .022 : Math.cos(bearing) * distance);
+    const y = center[1] + (row === 1 ? (index - 3) * -.024 : Math.sin(bearing) * distance * .82);
+    const rotation = row === 1 ? -9 + index * 5 : (bearing * 57.3) % 360;
+    const platedRadius = row === 1 ? 0 : (row === 0 ? .21 : .195) * Math.sqrt((index + .8) / count);
+    const platedX = row === 1 ? (index - 3) * .035 : Math.cos(bearing) * platedRadius;
+    const platedY = row === 1 ? (index - 3) * .03 : Math.sin(bearing) * platedRadius;
     piece.className = row === null ? 'ingredient-piece seasoning-piece' : 'ingredient-piece';
     piece.style.width = (size * (.78 + (index % 4) * .09)) + '%';
     if (row !== null) piece.style.backgroundPosition = ((index % 4) / 3 * 100) + '% ' + (row / 3 * 100) + '%';
     else piece.style.backgroundColor = index % 4 === 0 ? '#b25428' : '#debe7e';
     assembly.append(piece);
-    return {piece, x, y, rotation, lag: (index % 5) * .018 + group * .009};
+    return {piece, x, y, rotation, platedX, platedY, lag: (index % 7) * .018 + group * .009};
   })
 );
 
 function paintAssembly(progress) {
-  const travel = Math.max(0, (progress - .23) / .77);
+  const travel = Math.max(0, (progress - .17) / .83);
   const {clientWidth, clientHeight} = assembly;
-  completeDish.style.opacity = smooth(.67, .98, travel);
-  assembly.style.setProperty('--label-opacity', 1 - smooth(.18, .30, progress));
-  ingredients.forEach(({piece, x, y, rotation, lag}) => {
-    const flight = Math.max(0, Math.min(1, (travel - lag) / (.94 - lag)));
-    const landing = smooth(.31, 1, flight);
-    const radius = 1 - .86 * landing;
-    const angle = Math.PI * 1.8 * smooth(0, 1, flight);
-    const horizontal = (x * Math.cos(angle) - y * Math.sin(angle)) * radius;
-    const vertical = (x * Math.sin(angle) + y * Math.cos(angle)) * radius;
-    piece.style.transform = `translate3d(${horizontal * clientWidth}px,${vertical * clientHeight}px,0) translate(-50%,-50%) rotate(${rotation + flight * 125}deg) scale(${1 - landing * .38})`;
-    piece.style.opacity = 1 - smooth(.69, 1, flight);
+  const blend = smooth(.69, .98, travel);
+  completeDish.style.opacity = blend;
+  assembly.style.setProperty('--label-opacity', 1 - smooth(.13, .24, progress));
+  ingredients.forEach(({piece, x, y, rotation, platedX, platedY, lag}) => {
+    const flight = Math.max(0, Math.min(1, (travel - lag) / (.80 - lag)));
+    const landing = smooth(.29, 1, flight);
+    const angle = Math.PI * 1.95 * smooth(0, 1, flight);
+    const horizontal = (x * Math.cos(angle) - y * Math.sin(angle)) * (1 - landing) + platedX * landing;
+    const vertical = (x * Math.sin(angle) + y * Math.cos(angle)) * (1 - landing) + platedY * landing;
+    piece.style.transform = `translate3d(${horizontal * clientWidth}px,${vertical * clientHeight}px,0) translate(-50%,-50%) rotate(${rotation + flight * 125}deg) scale(${1 - landing * .23})`;
+    piece.style.opacity = 1 - smooth(.73, 1, travel);
   });
+}
+
+let assemblyTarget = 0;
+let assemblyProgress = 0;
+let assemblyFrame = 0;
+let assemblyTime = 0;
+function animateAssembly(time) {
+  const delta = Math.min(34, time - (assemblyTime || time - 16));
+  assemblyTime = time;
+  const difference = assemblyTarget - assemblyProgress;
+  const movement = Math.min(Math.abs(difference), Math.min(delta * .00112, Math.max(.0015, Math.abs(difference) * delta / 105)));
+  assemblyProgress += Math.sign(difference) * movement;
+  paintAssembly(assemblyProgress);
+  assemblyFrame = movement < Math.abs(difference) ? requestAnimationFrame(animateAssembly) : 0;
+  if (!assemblyFrame) assemblyTime = 0;
 }
 
 scrubAssembly = () => {
@@ -307,21 +348,31 @@ scrubAssembly = () => {
   const rect = signature.getBoundingClientRect();
   const leadIn = compactSignature.matches ? Math.min(165, innerHeight * .2) : 0;
   const travel = Math.max(1, rect.height - signatureScene.offsetHeight) + leadIn;
-  const progress = Math.max(0, Math.min(1, (header.offsetHeight + leadIn - rect.top) / travel));
-  if (progress === Number(assembly.dataset.progress)) return;
-  assembly.dataset.progress = progress;
-  paintAssembly(progress);
+  assemblyTarget = Math.max(0, Math.min(1, (header.offsetHeight + leadIn - rect.top) / travel));
+  if (rect.bottom <= header.offsetHeight || rect.top >= innerHeight) {
+    cancelAnimationFrame(assemblyFrame);
+    assemblyFrame = 0;
+    assemblyTime = 0;
+    if (assemblyProgress !== assemblyTarget) paintAssembly(assemblyProgress = assemblyTarget);
+    return;
+  }
+  if (!assemblyFrame && assemblyTarget !== assemblyProgress) assemblyFrame = requestAnimationFrame(animateAssembly);
 };
 function updateAnimationPreference() {
+  cancelAnimationFrame(assemblyFrame);
+  assemblyFrame = 0;
+  assemblyTime = 0;
   signature.classList.toggle('scrubbed', !reducedMotion.matches);
-  assembly.removeAttribute('data-progress');
   if (reducedMotion.matches) paintAssembly(1);
-  else scrubAssembly();
+  else {
+    paintAssembly(assemblyProgress);
+    scrubAssembly();
+  }
 }
 new ResizeObserver(() => {
-  assembly.removeAttribute('data-progress');
+  if (!reducedMotion.matches) paintAssembly(assemblyProgress);
   scrubAssembly();
-}).observe(signatureScene);
+}).observe(assembly);
 reducedMotion.addEventListener('change', updateAnimationPreference);
 updateAnimationPreference();
 
