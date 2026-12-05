@@ -109,6 +109,8 @@
     form.hidden = true;
     result.hidden = false;
     result.querySelector('h3').focus({preventScroll: true});
+    const bounds = result.getBoundingClientRect();
+    if (bounds.top < 84 || bounds.bottom > innerHeight - 20) result.scrollIntoView({block: 'center'});
   });
 
   document.querySelector('#booking-restart').addEventListener('click', () => {
