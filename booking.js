@@ -2,26 +2,20 @@
 
 (() => {
   const form = document.querySelector('#booking-form');
-  const steps = [...form.querySelectorAll('.booking-step')];
-  const progress = [...form.querySelectorAll('.booking-progress span')];
-  const back = document.querySelector('#booking-back');
-  const next = document.querySelector('#booking-next');
   const result = document.querySelector('#booking-result');
   const status = document.querySelector('#booking-status');
   const {date, time, phone, guestName, guests} = form.elements;
-  const guestChoices = form.querySelector('.booking-guests');
-  const timeSlots = form.querySelector('.booking-slots');
-  const moveProgress = makeSlidingChoice(form.querySelector('.booking-progress'), () => progress[currentStep]);
-  const moveGuest = makeSlidingChoice(guestChoices, () => guestChoices.querySelector('input:checked')?.parentElement);
-  const moveTime = makeSlidingChoice(timeSlots, () => timeSlots.querySelector('[aria-pressed="true"]'));
-  const buttonLabels = ['Выбрать дату и время', 'Перейти к контактам', 'Показать демо-заявку'];
+  const stages = Array.from(form.querySelectorAll('.booking-stage'));
+  const indicators = Array.from(form.querySelectorAll('.booking-progress li'));
+  const previousButton = form.querySelector('#booking-back');
+  const nextButton = form.querySelector('#booking-next');
+  const nextLabels = ['Выбрать дату и время', 'Перейти к контактам', 'Показать демо-заявку'];
+  let currentStep = 0;
   const minskFormat = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
   const dateFormat = new Intl.DateTimeFormat('ru', {day: 'numeric', month: 'long', timeZone: 'UTC'});
-  const guestFormat = new Intl.PluralRules('ru');
-  let currentStep = 0;
 
   function minskNow() {
     const parts = Object.fromEntries(minskFormat.formatToParts(new Date()).map(part => [part.type, part.value]));
@@ -44,57 +38,11 @@
         options.push(new Option(label, label));
       }
     }
-    time.replaceChildren(...options);
-    time.value = options.some(option => option.value === previous) ? previous : '';
-    time.setCustomValidity(options.length === 1 && date.value ? 'Выберите другую дату' : '');
-    const slots = options.slice(1).map(option => option.value);
-    const existing = Array.from(timeSlots.querySelectorAll('button'));
-    if (slots.join() !== existing.map(button => button.value).join()) {
-      existing.forEach(button => button.remove());
-      slots.forEach(slot => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.value = slot;
-        button.textContent = slot;
-        timeSlots.append(button);
-      });
+    if (options.map(option => option.value).join() !== Array.from(time.options, option => option.value).join()) {
+      time.replaceChildren(...options);
+      time.value = options.some(option => option.value === previous) ? previous : '';
     }
-    timeSlots.hidden = slots.length === 0;
-    syncTimeSlots();
-  }
-
-  function syncTimeSlots() {
-    timeSlots.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.value === time.value));
-    moveTime();
-  }
-
-  function focusHeading(heading) {
-    heading.focus({preventScroll: true});
-    const bounds = heading.getBoundingClientRect();
-    if (bounds.top < 84 || bounds.bottom > innerHeight - 12) {
-      heading.scrollIntoView({block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth'});
-    }
-  }
-
-  function selectStep(index, focus = true) {
-    currentStep = index;
-    steps.forEach((step, stepIndex) => {
-      const active = stepIndex === index;
-      step.hidden = !active;
-      step.disabled = !active;
-      if (active) progress[stepIndex].setAttribute('aria-current', 'step');
-      else progress[stepIndex].removeAttribute('aria-current');
-    });
-    back.hidden = index === 0;
-    next.textContent = buttonLabels[index];
-    moveProgress();
-    moveGuest();
-    moveTime();
-    if (focus && !reducedMotion.matches) {
-      steps[index].animate([{opacity: .22, translate: '0 8px'}, {opacity: 1, translate: 'none'}],
-        {duration: 420, easing: 'cubic-bezier(.22,1,.36,1)'});
-    }
-    if (focus) focusHeading(steps[index].querySelector('legend'));
+    time.setCustomValidity(options.length === 1 && date.value ? 'На эту дату нет времени. Выберите другой день' : '');
   }
 
   function resetBooking() {
@@ -103,29 +51,39 @@
     guestName.setCustomValidity('');
     date.value = minskNow().day;
     updateTimeOptions();
-    if (time.options.length === 1) {
-      const tomorrow = new Date(`${date.value}T12:00:00Z`);
-      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-      date.value = tomorrow.toISOString().slice(0, 10);
-      updateTimeOptions();
-    }
+    if (time.options.length > 1) return;
+    const tomorrow = new Date(`${date.value}T12:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    date.value = tomorrow.toISOString().slice(0, 10);
+    updateTimeOptions();
   }
 
+  function selectStep(index, focus = true) {
+    currentStep = index;
+    stages.forEach((stage, i) => {
+      const current = i === index;
+      stage.hidden = !current;
+      stage.disabled = !current;
+      if (current) indicators[i].setAttribute('aria-current', 'step');
+      else indicators[i].removeAttribute('aria-current');
+    });
+    nextButton.textContent = nextLabels[index];
+    previousButton.hidden = index === 0;
+    const stage = stages[index];
+    if (!focus) return;
+    const title = stage.querySelector('legend');
+    const bounds = title.getBoundingClientRect();
+    title.focus({preventScroll: true});
+    if (bounds.top < 82 || bounds.bottom > innerHeight - 20) title.scrollIntoView({block: 'center'});
+    if (!reducedMotion.matches) stage.animate([{opacity: .45, translate: '0 5px'}, {opacity: 1, translate: 'none'}],
+      {duration: 330, easing: 'ease-out'});
+  }
+
+  date.addEventListener('input', updateTimeOptions);
   date.addEventListener('change', updateTimeOptions);
-  guestChoices.addEventListener('change', moveGuest);
-  time.addEventListener('change', syncTimeSlots);
-  reducedMotion.addEventListener('change', event => {
-    if (event.matches) steps.forEach(step => step.getAnimations().forEach(animation => animation.finish()));
-  });
-  timeSlots.addEventListener('click', event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    time.value = button.value;
-    syncTimeSlots();
-  });
   phone.addEventListener('input', () => phone.setCustomValidity(''));
   guestName.addEventListener('input', () => guestName.setCustomValidity(''));
-  back.addEventListener('click', () => selectStep(currentStep - 1));
+  previousButton.addEventListener('click', () => selectStep(currentStep - 1));
   document.querySelector('#booking-example').addEventListener('click', () => {
     guestName.value = 'Анна';
     phone.value = '+375 29 000-00-00';
@@ -135,34 +93,29 @@
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (currentStep === 1) updateTimeOptions();
-    if (currentStep === 2) {
-      updateTimeOptions();
-      if (!time.value || date.value < date.min) {
-        selectStep(1);
-        form.reportValidity();
-        return;
-      }
-      const digits = phone.value.replace(/\D/g, '');
-      const phoneValid = /^\+?[\d ()-]+$/.test(phone.value.trim()) && /^\d{9,15}$/.test(digits);
-      phone.setCustomValidity(phoneValid ? '' : 'Введите телефон из 9-15 цифр');
-      guestName.setCustomValidity(guestName.value.trim() ? '' : 'Введите имя');
-    }
-    if (!form.reportValidity()) return;
-    if (currentStep < steps.length - 1) {
-      selectStep(currentStep + 1);
+    if (currentStep > 0) updateTimeOptions();
+    if (currentStep === 2 && (!time.value || date.value < date.min)) {
+      selectStep(1);
+      form.reportValidity();
       return;
     }
+    if (currentStep < 2) {
+      if (form.reportValidity()) selectStep(currentStep + 1);
+      return;
+    }
+    const digits = phone.value.replace(/\D/g, '');
+    const phoneValid = /^\+?[\d ()-]+$/.test(phone.value.trim()) && /^\d{9,15}$/.test(digits);
+    phone.setCustomValidity(phoneValid ? '' : 'Введите телефон из 9–15 цифр');
+    guestName.setCustomValidity(guestName.value.trim() ? '' : 'Введите имя');
+    if (!form.reportValidity()) return;
 
     const day = dateFormat.format(new Date(`${date.value}T12:00:00Z`));
-    const count = Number(guests.value);
-    const guestWord = {one: 'гость', few: 'гостя', many: 'гостей'}[guestFormat.select(count)] ?? 'гостей';
-    form.hidden = true;
-    result.hidden = false;
-    status.textContent = `${day}, ${time.value}, ${count} ${guestWord}. Бронь в реальном ресторане не создаётся`;
+    status.textContent = `${day}, ${time.value}, ${guests.selectedOptions[0].textContent}. Бронь в реальном ресторане не создаётся`;
     guestName.value = '';
     phone.value = '';
-    focusHeading(result.querySelector('h3'));
+    form.hidden = true;
+    result.hidden = false;
+    result.querySelector('h3').focus({preventScroll: true});
   });
 
   document.querySelector('#booking-restart').addEventListener('click', () => {

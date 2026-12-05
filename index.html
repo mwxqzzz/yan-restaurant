@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#151310">
+  <meta name="theme-color" content="#151310"><script>try{const t=localStorage.getItem("yan-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
   <title>YAN | Современная китайская кухня</title>
   <link rel="icon" href="assets/yan.svg" type="image/svg+xml">
   <link rel="preload" href="assets/hero.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=motion">
-  <script defer src="menu-data.js"></script>
-  <script defer src="app.js?v=motion"></script>
-  <script defer src="booking.js?v=motion"></script>
+  <link rel="stylesheet" href="styles.css?v=details">
+  <script defer src="menu-data.js?v=details"></script>
+  <script defer src="app.js?v=details"></script>
+  <script defer src="booking.js?v=details"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержанию</a>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14.4A9.5 9.5 0 0 1 9.6 3.1a9.1 9.1 0 1 0 11.3 11.3Z"/></symbol><symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></symbol>
     <symbol id="flame" viewBox="0 0 40 40"><path d="M21 3c1 8-5 9-5 16-3-2-3-5-3-7-5 5-8 9-8 14a15 11 0 0 0 30 0c0-7-4-13-8-16 1 5-1 8-3 10 0-6-1-12-3-17Z"/><path d="M20 35c-6-3-5-8 0-13 0 3 2 5 4 7 1 2 0 4-2 6"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -34,7 +35,7 @@
       <nav class="main-nav" id="main-nav" aria-label="Навигация">
         <a href="#atmosphere">Зал и терраса</a><a href="#menu">Меню</a><a href="#booking">Столик</a><a href="#contacts">Адрес</a>
       </nav>
-      <a class="button outline header-book" href="#booking">Выбрать дату</a>
+      <div class="header-actions"><button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false"><svg aria-hidden="true"><use href="#moon"/></svg></button><a class="button primary header-book" href="#booking">Выбрать дату</a></div>
       <button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Открыть навигацию"><svg><use href="#open-nav"/></svg></button>
     </div>
   </header>
@@ -86,7 +87,7 @@
           <button class="plate" type="button" data-dish="0" aria-label="Вок с уткой" aria-current="true" style="--x:50%;--y:64%;--scale:1;--rotation:0deg;--depth:4"><img src="assets/wok.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="1" aria-label="Димсамы с креветкой" style="--x:25%;--y:30%;--scale:.58;--rotation:-22deg;--depth:2"><img src="assets/dimsum.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="2" aria-label="Ролл с лососем и юдзу" style="--x:75%;--y:30%;--scale:.58;--rotation:22deg;--depth:2"><img src="assets/salmon.webp" width="700" height="700" alt="" loading="lazy"></button>
-          <button class="plate" type="button" data-dish="3" aria-label="Сибас на пару"><img src="assets/seabass.webp" width="700" height="700" alt="" loading="lazy"></button>
+          <button class="plate" type="button" data-dish="3" aria-label="Сибас на пару"><img src="assets/seabass-safe.png" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="4" aria-label="Кунжутные шарики"><img src="assets/sesame.webp" width="700" height="700" alt="" loading="lazy"></button>
         </div>
       </div>
@@ -98,40 +99,35 @@
           <p>Пройдите демо-бронирование для компании до 8 гостей</p>
         </div>
         <form class="booking-form reveal" id="booking-form" aria-describedby="booking-note" hidden novalidate>
-          <div class="booking-progress sliding-choice" aria-label="Шаг бронирования">
-            <span aria-current="step">Компания</span><span>Дата и время</span><span>Контакты</span>
+          <ol class="booking-progress" aria-label="Шаг бронирования">
+            <li aria-current="step">Гости</li><li>Дата и время</li><li>Контакты</li>
+          </ol>
+          <fieldset class="booking-stage">
+          <legend tabindex="-1">Сколько будет гостей?</legend>
+          <div class="booking-fields visit-fields">
+            <label>Гости<select name="guests" required>
+              <option value="1">1 гость</option><option value="2" selected>2 гостя</option><option value="3">3 гостя</option><option value="4">4 гостя</option>
+              <option value="5">5 гостей</option><option value="6">6 гостей</option><option value="7">7 гостей</option><option value="8">8 гостей</option>
+            </select></label>
           </div>
-          <fieldset class="booking-step">
-            <legend tabindex="-1">Сколько будет гостей?</legend>
-            <div class="booking-guests sliding-choice">
-              <label><input type="radio" name="guests" value="1"><span>1</span></label>
-              <label><input type="radio" name="guests" value="2" checked><span>2</span></label>
-              <label><input type="radio" name="guests" value="3"><span>3</span></label>
-              <label><input type="radio" name="guests" value="4"><span>4</span></label>
-              <label><input type="radio" name="guests" value="5"><span>5</span></label>
-              <label><input type="radio" name="guests" value="6"><span>6</span></label>
-              <label><input type="radio" name="guests" value="7"><span>7</span></label>
-              <label><input type="radio" name="guests" value="8"><span>8</span></label>
-            </div>
           </fieldset>
-          <fieldset class="booking-step" hidden disabled>
-            <legend tabindex="-1">Когда хотите прийти?</legend>
-            <div class="booking-fields">
-              <label>Дата<input type="date" name="date" required></label>
-              <label>Время<select name="time" required><option value="">Выбрать время</option></select></label>
-            </div>
-            <div class="booking-slots sliding-choice" role="group" aria-label="Доступное время" hidden></div>
+          <fieldset class="booking-stage" hidden disabled>
+          <legend tabindex="-1">Когда хотите прийти?</legend>
+          <div class="booking-fields visit-fields">
+            <label>Дата<input type="date" name="date" required></label>
+            <label>Время<select name="time" required><option value="">Выбрать время</option></select></label>
+          </div>
           </fieldset>
-          <fieldset class="booking-step" hidden disabled>
-            <legend tabindex="-1">Как к вам обращаться?</legend>
-            <div class="booking-fields">
-              <label>Имя<input type="text" name="guestName" placeholder="Как вас зовут" maxlength="60" required autocomplete="off"></label>
-              <label>Телефон<input type="tel" name="phone" placeholder="+375 29 000-00-00" maxlength="25" required autocomplete="off"></label>
-            </div>
-            <button class="booking-example" id="booking-example" type="button">Подставить пример контактов</button>
+          <fieldset class="booking-stage" hidden disabled>
+          <legend tabindex="-1">Как к вам обращаться?</legend>
+          <div class="booking-fields contact-fields">
+            <label>Имя<input type="text" name="guestName" placeholder="Как вас зовут" maxlength="60" required autocomplete="off"></label>
+            <label>Телефон<input type="tel" name="phone" placeholder="+375 29 000-00-00" maxlength="25" required autocomplete="off"></label>
+          </div>
+          <button class="booking-example" id="booking-example" type="button">Подставить пример контактов</button>
           </fieldset>
           <div class="booking-actions">
-            <button type="button" class="button outline" id="booking-back" hidden>Назад</button>
+            <button type="button" class="button outline booking-back" id="booking-back" hidden>Назад</button>
             <button type="submit" class="button primary" id="booking-next">Выбрать дату и время</button>
           </div>
           <p class="form-note" id="booking-note">Демо-режим. Данные из формы остаются в браузере</p>
@@ -142,16 +138,6 @@
           <button class="button outline" id="booking-restart" type="button">Начать заново</button>
         </div>
         <noscript><p>Для демо-бронирования включите JavaScript</p></noscript>
-      </div>
-    </section>
-    <section class="after-booking light" aria-labelledby="after-booking-title">
-      <div class="wrap reveal">
-        <h2 id="after-booking-title">Что будет после демо-заявки</h2>
-        <ol class="booking-timeline">
-          <li class="reveal"><svg aria-hidden="true"><use href="#file"/></svg><h3>Сводка на экране</h3><p>Увидите дату, время и число гостей</p></li>
-          <li class="reveal"><svg aria-hidden="true"><use href="#close"/></svg><h3>Контакты в браузере</h3><p>После завершения форма очищает имя и телефон</p></li>
-          <li class="reveal"><svg aria-hidden="true"><use href="#clock"/></svg><h3>Ещё один визит</h3><p>Запустите форму заново, чтобы попробовать другой вариант</p></li>
-        </ol>
       </div>
     </section>
     <section class="signature dark" id="signature" aria-labelledby="signature-title">
@@ -169,12 +155,11 @@
           <span class="ingredient-label label-chili">Чили</span>
           <span class="ingredient-label label-duck">Утка</span>
           <span class="ingredient-label label-noodles">Яичная лапша</span>
-          <span class="ingredient-label label-scallions">Зелёный лук</span>
+          <span class="ingredient-label label-scallions">Зелёный лук</span><span class="ingredient-label label-sesame">Кунжут</span>
         </div>
         <div class="signature-copy reveal">
           <h2 id="signature-title">Как мы собираем <em>вок с уткой</em></h2>
           <p>Яичная лапша в соусе хойсин, утка с румяной кожей, чили, зелёный лук и кунжут</p>
-          <button class="button outline replay" id="replay" type="button"><svg><use href="#play"/></svg> Повторить сборку</button>
         </div>
       </div>
     </section>
@@ -199,16 +184,16 @@
           <p>Закажите несколько блюд на общий стол и заварите улун в глиняном чайнике</p>
         </div>
         <div class="occasion-grid">
-          <article class="reveal"><img src="assets/window-table.webp" alt="" loading="lazy"><div><h3>Вечер вдвоём</h3><p>Столик у окна и чай на двоих</p></div></article>
-          <article class="reveal"><img src="assets/room.webp" alt="" loading="lazy"><div><h3>Семейный ужин</h3><p>Димсамы и вок на общий стол</p></div></article>
-          <article class="reveal"><img src="assets/terrace.webp" alt="" loading="lazy"><div><h3>Встреча с друзьями</h3><p>Летний вечер на террасе у реки</p></div></article>
+          <article class="reveal"><img src="assets/occasion-date.webp" alt="" loading="lazy"><div><h3>Вечер вдвоём</h3><p>Столик у окна и чай на двоих</p></div></article>
+          <article class="reveal"><img src="assets/occasion-family.webp" alt="" loading="lazy"><div><h3>Семейный ужин</h3><p>Димсамы и вок на общий стол</p></div></article>
+          <article class="reveal"><img src="assets/occasion-friends.webp" alt="" loading="lazy"><div><h3>Встреча с друзьями</h3><p>Летний вечер на террасе у реки</p></div></article>
         </div>
       </div>
     </section>
     <section class="reviews light" aria-labelledby="reviews-title">
       <div class="wrap">
         <div class="section-head reveal"><h2 id="reviews-title">Примеры отзывов</h2><div class="controls"><button class="icon-button" type="button" data-review-step="-1" aria-label="Предыдущий отзыв"><svg><use href="#left"/></svg></button><button class="icon-button" type="button" data-review-step="1" aria-label="Следующий отзыв"><svg><use href="#right"/></svg></button><button class="icon-button" type="button" id="reviews-toggle" aria-label="Приостановить прокрутку отзывов"><svg><use href="#pause"/></svg></button></div></div>
-        <div class="review-track reveal" id="review-track" aria-label="Карточки отзывов"></div>
+        <div class="review-window reveal" id="review-track" aria-label="Карточки отзывов"><div class="review-track"></div><div class="review-track"></div></div>
         <div class="amenities reveal" aria-label="Удобства"><span>Wi-Fi</span><span>Стульчики для детей</span><span>Терраса в тёплый сезон</span></div>
       </div>
     </section>
@@ -265,9 +250,22 @@
   </dialog>
   <dialog class="review-dialog" id="review-dialog" aria-labelledby="review-dialog-name">
     <button class="icon-button review-close" type="button" aria-label="Закрыть отзыв"><svg><use href="#close"/></svg></button>
-    <div class="review-person"><img alt="" width="54" height="54"><strong id="review-dialog-name"></strong><span class="stars"></span></div>
+    <div class="review-person"><span class="review-initial" aria-hidden="true"></span><strong id="review-dialog-name"></strong><span class="stars"></span></div>
     <blockquote></blockquote>
     <p></p>
+  </dialog>
+  <dialog class="menu-dialog" id="menu-dialog" aria-labelledby="menu-dish-name">
+    <form method="dialog"><button class="icon-button menu-close" aria-label="Закрыть карточку блюда"><svg aria-hidden="true"><use href="#close"/></svg></button></form>
+    <div class="menu-dish-art"><img alt=""></div>
+    <div class="menu-dish-body">
+      <h2 id="menu-dish-name"></h2>
+      <p class="menu-dish-description"></p>
+      <p class="menu-dish-portion"></p>
+      <h3>На порцию</h3>
+      <dl class="menu-nutrition"><div><dt>Энергия</dt><dd></dd></div><div><dt>Белки</dt><dd></dd></div><div><dt>Жиры</dt><dd></dd></div><div><dt>Углеводы</dt><dd></dd></div></dl>
+      <p class="menu-allergens"></p>
+      <p class="menu-nutrition-note">Расчётные значения для демонстрационного меню</p>
+    </div>
   </dialog>
 </body>
 </html>

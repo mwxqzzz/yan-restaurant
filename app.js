@@ -7,6 +7,21 @@ const menu = window.YAN_MENU;
 const cycle = (value, size) => ((value % size) + size) % size;
 
 const header = one('.site-header');
+const themeToggle = one('#theme-toggle');
+function updateThemeToggle() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  themeToggle.setAttribute('aria-pressed', dark);
+  one('use', themeToggle).setAttribute('href', dark ? '#sun' : '#moon');
+  one('meta[name="theme-color"]').content = dark ? '#151310' : '#eee2d2';
+}
+themeToggle.addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('yan-theme', theme); } catch {}
+  updateThemeToggle();
+  updateScroll();
+});
+updateThemeToggle();
 const nav = one('.main-nav');
 const navToggle = one('.nav-toggle');
 function setNavigation(open) {
@@ -31,7 +46,7 @@ document.addEventListener('click', event => {
 
 const hero = one('.hero');
 const heroImage = one('.hero-art img');
-const parallaxMedia = all('.gallery-item, .occasion-grid article, .last-call');
+const parallaxMedia = all('.gallery-item, .last-call');
 const quickAccess = one('.quick-access');
 const headerSections = all('main > section');
 const bookingSection = one('#booking');
@@ -39,10 +54,12 @@ let scrubAssembly = () => {};
 function updateScroll() {
   const headerLine = header.offsetHeight * .56;
   const currentSection = headerSections.find(section => section.getBoundingClientRect().bottom > headerLine);
-  header.classList.toggle('over-light', !!currentSection?.classList.contains('light'));
+  header.classList.toggle('over-light', document.documentElement.dataset.theme !== 'dark' &&
+    (currentSection?.classList.contains('light') || currentSection === bookingSection));
   const bookingBounds = bookingSection.getBoundingClientRect();
   const overMobileForm = innerWidth <= 760 && bookingBounds.top < innerHeight * .7 && bookingBounds.bottom > innerHeight * .5;
-  const showQuickAccess = (scrollY > hero.offsetHeight * .63 && !overMobileForm) || quickAccess.open;
+  const showQuickAccess = (scrollY > hero.offsetHeight * .63 && !overMobileForm &&
+    !(innerWidth <= 760 && currentSection?.id === 'featured')) || quickAccess.open;
   quickAccess.classList.toggle('arrived', showQuickAccess);
   quickAccess.inert = !showQuickAccess && !quickAccess.contains(document.activeElement);
   if (!reducedMotion.matches) {
@@ -80,7 +97,7 @@ if ('IntersectionObserver' in window) {
         element.style.setProperty('--reveal-delay', Math.min(index * 65, 215) + 'ms');
       });
     });
-  all('.menu-tools > *, .featured-actions, .dish-stage, .dish-details, .faq details, .map-wrap, .booking-timeline li')
+  all('.menu-tools > *, .featured-actions, .dish-stage, .dish-details, .faq details, .map-wrap')
     .forEach(element => element.classList.add('reveal'));
   const revealObserver = new IntersectionObserver(entries => {
     entries.forEach(entry => {
@@ -131,6 +148,7 @@ function paintDishes() {
     const y = height * (.17 + .45 * depth);
     plate.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${.37 + .63 * depth}) rotate(${Math.sin(angle) * 15}deg)`;
     plate.style.setProperty('--plate-depth', depth);
+    plate.style.setProperty('--plate-blur', depth > .996 ? 'none' : `blur(${(1 - depth) * 7}px)`);
     plate.style.zIndex = Math.round(depth * 100);
     plate.classList.add('positioned');
   });
@@ -138,8 +156,9 @@ function paintDishes() {
 
 function chooseDish(index, immediate = false) {
   const size = plates.length;
-  const step = cycle(index - dishTarget + Math.floor(size / 2), size) - Math.floor(size / 2);
-  dishTarget += step;
+  const next = cycle(index, size);
+  const previous = activeDish;
+  dishTarget = next + Math.round((dishPosition - next) / size) * size;
   activeDish = cycle(dishTarget, size);
   const dish = featured[activeDish];
   plates.forEach((plate, i) => {
@@ -154,7 +173,7 @@ function chooseDish(index, immediate = false) {
   };
   const animate = !immediate && !reducedMotion.matches;
   dishCopyAnimation?.cancel();
-  if (animate && step) {
+  if (animate && activeDish !== previous) {
     dishCopyAnimation = dishDetails.animate([{opacity: getComputedStyle(dishDetails).opacity}, {opacity: 0, translate: '0 6px'}], {duration: 150, fill: 'forwards'});
     dishCopyAnimation.onfinish = () => {
       dishCopyAnimation.cancel();
@@ -173,9 +192,11 @@ function chooseDish(index, immediate = false) {
   }
   const origin = dishPosition;
   const started = performance.now();
+  const duration = 520 + Math.min(Math.abs(dishTarget - origin), 2.5) * 175;
   const turn = time => {
-    const progress = Math.min(1, (time - started) / 830);
-    dishPosition = origin + (dishTarget - origin) * (1 - (1 - progress) ** 4);
+    const progress = Math.min(1, (time - started) / duration);
+    const easing = drag?.moved ? 1 - (1 - progress) ** 3 : (1 - Math.cos(progress * Math.PI)) / 2;
+    dishPosition = origin + (dishTarget - origin) * easing;
     paintDishes();
     if (progress < 1) dishFrame = requestAnimationFrame(turn);
   };
@@ -226,115 +247,88 @@ stage.addEventListener('pointercancel', settleDrag);
 new ResizeObserver(paintDishes).observe(stage);
 chooseDish(0, true);
 
+
 const assembly = one('#assembly');
 const signature = one('.signature');
 const signatureScene = one('.signature-grid', signature);
-const replay = one('#replay');
 const ingredients = all('.ingredient', assembly);
-const ingredientLabels = all('.ingredient-label', assembly);
 const completeDish = one('.assembled', assembly);
 const smooth = (from, to, value) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-let assemblyTarget = 0;
-let assemblyProgress = 0;
-let assemblyFrame;
-let assemblySize = 0;
-let replaying = false;
-let replayedAt;
-let lastAssemblyFrame = 0;
+const ingredientStart = [
+  [-.31, -.29, -35], [.16, -.32, 13], [.33, -.02, 28],
+  [.27, .31, 18], [-.10, .28, 9], [-.36, .12, -10]
+];
 
 function paintAssembly(progress) {
-  const plateFill = smooth(.71, .98, progress);
+  const travel = Math.max(0, (progress - .29) / .71);
+  const plateFill = smooth(.61, .94, travel);
   completeDish.style.opacity = plateFill;
-  ingredientLabels.forEach(label => {
-    label.style.opacity = smooth(.05, .19, progress) * (1 - smooth(.26, .43, progress));
-  });
+  assembly.style.setProperty('--label-opacity', 1 - smooth(.26, .37, progress));
   ingredients.forEach((ingredient, index) => {
-    const start = index * .022;
-    const travel = Math.min(1, Math.max(0, (progress - start) / (.92 - start)));
-    const landing = smooth(.49, 1, travel);
-    const radius = assemblySize * ((.50 - .1 * smooth(0, .34, travel)) * (1 - landing) + .075 * landing);
-    const angle = -2.75 + index * Math.PI / 3 + (Math.PI * 2.15) * smooth(.08, 1, travel);
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius * .62 - assemblySize * .06 * (1 - landing);
-    const angleOffset = (index - 2.5) * 19 + travel * 150;
-    const scale = .68 + smooth(0, .30, travel) * .44 - landing * .50;
-    ingredient.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angleOffset}deg) scale(${scale})`;
-    ingredient.style.opacity = smooth(0, .25, travel) * (1 - smooth(.71, 1, progress));
+    const [startX, startY, rotation] = ingredientStart[index];
+    const landing = smooth(.36, .98, travel);
+    const radius = 1 - .83 * landing;
+    const angle = Math.PI * 2.05 * smooth(0, .99, travel);
+    const x = (startX * Math.cos(angle) - startY * Math.sin(angle)) * radius;
+    const y = (startX * Math.sin(angle) + startY * Math.cos(angle)) * radius;
+    ingredient.style.left = (50 + x * 100) + '%';
+    ingredient.style.top = (50 + y * 100) + '%';
+    ingredient.style.transform = `translate(-50%,-50%) rotate(${rotation + travel * 120}deg) scale(${1 - landing * .48})`;
+    ingredient.style.opacity = 1 - smooth(.61, .98, travel);
   });
 }
-function easeAssembly(time) {
-  const delta = lastAssemblyFrame ? Math.min(48, time - lastAssemblyFrame) : 16;
-  lastAssemblyFrame = time;
-  const distance = assemblyTarget - assemblyProgress;
-  assemblyProgress = Math.abs(distance) < .0015 ? assemblyTarget : assemblyProgress + distance * (1 - Math.exp(-delta / 100));
-  paintAssembly(assemblyProgress);
-  assemblyFrame = assemblyProgress === assemblyTarget ? 0 : requestAnimationFrame(easeAssembly);
-}
-scrubAssembly = () => {
-  if (reducedMotion.matches || replaying || (replayedAt !== undefined && Math.abs(replayedAt - scrollY) < 30)) return;
-  replayedAt = undefined;
-  const rect = signature.getBoundingClientRect();
-  if (rect.bottom < 0 || rect.top > innerHeight) return;
-  const travel = Math.max(1, rect.height - signatureScene.offsetHeight);
-  assemblyTarget = Math.max(0, Math.min(1, (header.offsetHeight - rect.top) / travel));
-  if (!assemblyFrame) {
-    lastAssemblyFrame = 0;
-    assemblyFrame = requestAnimationFrame(easeAssembly);
-  }
-};
 
-replay.addEventListener('click', () => {
-  cancelAnimationFrame(assemblyFrame);
-  replaying = true;
-  replay.disabled = true;
-  const previous = assemblyProgress;
-  const start = performance.now();
-  const frame = time => {
-    const elapsed = time - start;
-    assemblyProgress = elapsed < 420 ? previous * (1 - smooth(0, 420, elapsed)) : Math.min(1, (elapsed - 420) / 3500);
-    paintAssembly(assemblyProgress);
-    if (assemblyProgress < 1 || elapsed < 420) {
-      assemblyFrame = requestAnimationFrame(frame);
-      return;
-    }
-    assemblyFrame = 0;
-    replayedAt = scrollY;
-    replaying = false;
-    replay.disabled = false;
-  };
-  assemblyFrame = requestAnimationFrame(frame);
-});
+scrubAssembly = () => {
+  if (reducedMotion.matches) return;
+  const rect = signature.getBoundingClientRect();
+  const travel = Math.max(1, rect.height - signatureScene.offsetHeight);
+  const progress = Math.max(0, Math.min(1, (header.offsetHeight - rect.top) / travel));
+  if (progress === Number(assembly.dataset.progress)) return;
+  assembly.dataset.progress = progress;
+  paintAssembly(progress);
+};
 function updateAnimationPreference() {
-  cancelAnimationFrame(assemblyFrame);
-  assemblyFrame = 0;
-  replaying = false;
-  replay.disabled = false;
-  replay.hidden = reducedMotion.matches;
   signature.classList.toggle('scrubbed', !reducedMotion.matches);
+  assembly.removeAttribute('data-progress');
   if (reducedMotion.matches) paintAssembly(1);
-  else {
-    paintAssembly(assemblyProgress);
-    scrubAssembly();
-  }
+  else scrubAssembly();
 }
-new ResizeObserver(() => {
-  assemblySize = assembly.clientWidth;
-  if (!reducedMotion.matches) paintAssembly(assemblyProgress);
-  scrubAssembly();
-}).observe(assembly);
+new ResizeObserver(scrubAssembly).observe(signatureScene);
 reducedMotion.addEventListener('change', updateAnimationPreference);
 updateAnimationPreference();
 
 const menuTabs = one('#menu-categories');
 const search = one('#menu-search');
 const menuResults = one('#menu-results');
+const menuDialog = one('#menu-dialog');
+let menuOpener;
 let selectedCategory = 'all';
 let fullMenu = false;
 let menuHeightAnimation;
 const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е').trim();
+
+function showMenuDish(dish, opener) {
+  menuOpener = opener;
+  one('img', menuDialog).src = 'assets/' + dish.photo;
+  one('#menu-dish-name').textContent = dish.name;
+  one('.menu-dish-description', menuDialog).textContent = dish.description;
+  one('.menu-dish-portion', menuDialog).textContent = dish.portion + ' · ' + dish.price + ' BYN';
+  all('dd', menuDialog).forEach((item, index) => {
+    item.textContent = dish.nutrition[index] + (index === 0 ? ' ккал' : ' г');
+  });
+  one('.menu-allergens', menuDialog).textContent = dish.allergens ? 'Аллергены · ' + dish.allergens : '';
+  menuDialog.showModal();
+  menuDialog.scrollTop = 0;
+}
+menuDialog.addEventListener('close', () => menuOpener?.focus({preventScroll: true}));
+menuDialog.addEventListener('click', event => {
+  if (event.target !== menuDialog) return;
+  const box = menuDialog.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) menuDialog.close();
+});
 
 function makeSlidingChoice(group, selected) {
   const indicator = document.createElement('span');
@@ -374,16 +368,33 @@ function renderMenu(animate = false) {
     const list = document.createElement('div');
     list.className = 'menu-items';
     (limited ? matching.slice(0, 2) : matching).forEach(dish => {
-      const row = document.createElement('article');
+      const row = document.createElement('button');
+      row.type = 'button';
       row.className = 'menu-entry';
+      row.setAttribute('aria-haspopup', 'dialog');
+      const visual = document.createElement('span');
+      visual.className = 'menu-thumb';
+      const photo = document.createElement('img');
+      photo.src = 'assets/' + dish.photo;
+      photo.alt = '';
+      photo.loading = 'lazy';
+      visual.append(photo);
+      const copy = document.createElement('span');
+      copy.className = 'menu-entry-copy';
       const name = document.createElement('strong');
       name.textContent = dish.name;
       const price = document.createElement('span');
       price.className = 'price';
       price.textContent = `${dish.price} BYN`;
-      const description = document.createElement('p');
+      const description = document.createElement('span');
+      description.className = 'menu-entry-description';
       description.textContent = dish.description;
-      row.append(name, price, description);
+      const meta = document.createElement('span');
+      meta.className = 'menu-entry-meta';
+      meta.textContent = dish.portion + ' · ' + dish.nutrition[0] + ' ккал';
+      copy.append(name, description, meta);
+      row.append(visual, copy, price);
+      row.addEventListener('click', () => showMenuDish(dish, row));
       list.append(row);
     });
     section.append(title, list);
@@ -485,19 +496,23 @@ photoDialog.addEventListener('keydown', event => {
 
 
 const reviews = [
-  {name: 'Анна К.', avatar: 'avatar-1.webp', rating: 5, occasion: 'Ужин вдвоём', quote: 'Вок с уткой взяли на двоих и заказали ещё один', extra: 'Сели у окна. Димсамы принесли первыми, и хорошо, что взяли две порции. В следующий раз придём на террасу'},
-  {name: 'Дмитрий С.', avatar: 'avatar-2.webp', rating: 5, occasion: 'Встреча с друзьями', quote: 'За димсамами с креветкой я бы вернулся', extra: 'Пришли после прогулки по набережной. Заказали димсамы на всех и улун. К чаю охотно доливали горячую воду'},
-  {name: 'Мария Л.', avatar: 'avatar-3.webp', rating: 5, occasion: 'Семейный ужин', quote: 'Редкое место, где за столом удобно говорить', extra: 'Зашли с семьёй в воскресенье. Ребёнку сразу принесли стульчик, а нам подсказали, какие блюда можно заказать без острого соуса'},
+  {name: 'Анна К.', rating: 5, occasion: 'Ужин вдвоём', quote: 'Вок с уткой взяли на двоих и заказали ещё один', extra: 'Сели у окна. Димсамы принесли первыми, и хорошо, что взяли две порции. В следующий раз придём на террасу'},
+  {name: 'Дмитрий С.', rating: 5, occasion: 'Встреча с друзьями', quote: 'За димсамами с креветкой я бы вернулся', extra: 'Пришли после прогулки по набережной. Заказали димсамы на всех и улун. К чаю охотно доливали горячую воду'},
+  {name: 'Мария Л.', rating: 5, occasion: 'Семейный ужин', quote: 'Редкое место, где за столом удобно говорить', extra: 'Зашли с семьёй в воскресенье. Ребёнку сразу принесли стульчик, а нам подсказали, какие блюда можно заказать без острого соуса'},
   {name: 'Илья М.', rating: 4, occasion: 'Вечер на террасе', quote: 'На террасе хорошо даже после заката', extra: 'Заказали сибаса с имбирём и чай. Сибас понравился, а снаружи под вечер стало прохладно'},
-  {name: 'Вера Н.', rating: 5, occasion: 'Чай и десерт', quote: 'К кунжутным шарикам отлично подошёл жасминовый чай', extra: 'Заглянули за десертом. Шарики принесли тёплыми, внутри был чёрный кунжут, а тесто осталось хрустящим'}
+  {name: 'Вера Н.', rating: 5, occasion: 'Чай и десерт', quote: 'К кунжутным шарикам отлично подошёл жасминовый чай', extra: 'Заглянули за десертом. Шарики принесли тёплыми, внутри был чёрный кунжут, а тесто осталось хрустящим'},
+  {name: 'Ольга Р.', rating: 5, occasion: 'Семейный ужин', quote: 'Дети сами поделили последнюю булочку', extra: 'Взяли баоцзы и овощной вок на общий стол. На четверых было удобно попробовать понемногу'},
+  {name: 'Павел Н.', rating: 4, occasion: 'Встреча с друзьями', quote: 'Креветки острые, как я и хотел', extra: 'Взяли сычуаньские креветки с рисом. Друзьям больше подошли роллы с лососем'},
+  {name: 'Елена В.', rating: 5, occasion: 'Ужин вдвоём', quote: 'У окна тихо даже в пятницу', extra: 'Столик на двоих и тёплый свет сделали вечер уютным. Заказали сибаса и жасминовый чай'},
+  {name: 'Артём Б.', rating: 5, occasion: 'Обед', quote: 'Взял овощной вок, особенно понравились грибы', extra: 'В лапше остался хрустящий пак-чой. Порции хватило на обед'},
+  {name: 'Наталья П.', rating: 4, occasion: 'Чай после ужина', quote: 'Груша с жасмином оказалась лёгким десертом', extra: 'Заказала её после сибаса. Жасмин ощущается мягко, а мороженое даёт сливочный вкус'}
 ];
-const reviewTrack = one('#review-track');
+const reviewWindow = one('#review-track');
+const reviewTracks = all('.review-track', reviewWindow);
 const reviewDialog = one('#review-dialog');
 const reviewsToggle = one('#reviews-toggle');
-const reviewsSection = reviewTrack.closest('section');
 let reviewOpener;
 let reviewsPaused = false;
-let reviewDirection = 1;
 let lastReviewInput = 0;
 let reviewsVisible = false;
 
@@ -507,43 +522,60 @@ function setRating(element, rating) {
 }
 function displayReview(review, opener) {
   reviewOpener = opener;
-  const avatar = one('img', reviewDialog);
-  avatar.hidden = !review.avatar;
-  if (review.avatar) avatar.src = 'assets/' + review.avatar;
+  one('.review-initial', reviewDialog).textContent = review.name[0];
   one('#review-dialog-name').textContent = review.name;
   setRating(one('.stars', reviewDialog), review.rating);
   one('blockquote', reviewDialog).textContent = '«' + review.quote + '»';
   one('p', reviewDialog).textContent = review.extra;
   reviewDialog.showModal();
 }
-reviews.forEach(review => {
+reviews.forEach((review, index) => {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'review-card';
   card.setAttribute('aria-haspopup', 'dialog');
-  card.innerHTML = `<span class="review-person">${review.avatar
-    ? `<img src="assets/${review.avatar}" alt="" width="48" height="48" loading="lazy">`
-    : `<span class="review-initial" aria-hidden="true">${review.name[0]}</span>`
-  }<strong>${review.name}</strong><span class="stars"></span></span><span class="review-occasion">${review.occasion}</span><span class="review-quote">«${review.quote}»</span><span class="review-read">Читать отзыв <svg aria-hidden="true"><use href="#right"/></svg></span>`;
+  card.innerHTML = `<span class="review-person"><span class="review-initial" aria-hidden="true">${review.name[0]}</span><strong>${review.name}</strong><span class="stars"></span></span><span class="review-occasion">${review.occasion}</span><span class="review-quote">«${review.quote}»</span><span class="review-read">Читать отзыв <svg aria-hidden="true"><use href="#right"/></svg></span>`;
   setRating(one('.stars', card), review.rating);
   card.addEventListener('click', () => displayReview(review, card));
-  reviewTrack.append(card);
+  reviewTracks[index < 5 ? 0 : 1].append(card);
 });
-const reviewCards = all('.review-card', reviewTrack);
-function slideReviews(direction) {
-  const step = reviewCards[1].offsetLeft - reviewCards[0].offsetLeft;
-  const maximum = reviewTrack.scrollWidth - reviewTrack.clientWidth;
-  const left = reviewTrack.scrollLeft;
-  const target = direction > 0
-    ? (left >= maximum - 4 ? 0 : Math.min(maximum, left + step))
-    : (left <= 4 ? maximum : Math.max(0, left - step));
-  reviewTrack.scrollTo({left: target, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+const reviewVelocity = [1, -1];
+const reviewPositions = reviewTracks.map(track => track.scrollLeft);
+let reviewsPositioned = false;
+let reviewFrame = 0;
+let lastReviewFrame = 0;
+function driftReviews(time) {
+  reviewFrame = 0;
+  if (!reviewsVisible || reviewsPaused || reducedMotion.matches || document.hidden || reviewDialog.open ||
+      reviewWindow.matches(':hover') || reviewWindow.contains(document.activeElement) ||
+      Date.now() - lastReviewInput < 2400) {
+    lastReviewFrame = 0;
+    return;
+  }
+  const elapsed = lastReviewFrame ? Math.min(time - lastReviewFrame, 35) : 0;
+  lastReviewFrame = time;
+  reviewTracks.forEach((track, index) => {
+    const end = track.scrollWidth - track.clientWidth;
+    if (Math.abs(reviewPositions[index] - track.scrollLeft) > 3) reviewPositions[index] = track.scrollLeft;
+    if (reviewPositions[index] >= end - .2) reviewVelocity[index] = -1;
+    else if (reviewPositions[index] <= .2) reviewVelocity[index] = 1;
+    reviewPositions[index] = Math.min(end, Math.max(0, reviewPositions[index] + elapsed * .022 * reviewVelocity[index]));
+    track.scrollLeft = reviewPositions[index];
+  });
+  reviewFrame = requestAnimationFrame(driftReviews);
 }
 all('[data-review-step]').forEach(button => button.addEventListener('click', () => {
   lastReviewInput = Date.now();
-  slideReviews(Number(button.dataset.reviewStep));
+  reviewTracks.forEach((track, index) => {
+    const direction = Number(button.dataset.reviewStep) * (index === 0 ? 1 : -1);
+    const end = track.scrollWidth - track.clientWidth;
+    const left = track.scrollLeft;
+    const target = left + direction * (track.firstElementChild.offsetWidth + 12);
+    const wrapped = direction > 0 && left >= end - 2 ? 0 : direction < 0 && left <= 2 ? end : target;
+    track.scrollTo({left: wrapped, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+  });
 }));
-['pointerdown', 'wheel', 'keydown'].forEach(type => reviewTrack.addEventListener(type, () => {
+['pointerdown', 'wheel', 'keydown'].forEach(type => reviewWindow.addEventListener(type, () => {
   lastReviewInput = Date.now();
 }, {passive: true}));
 function updateReviewsToggle() {
@@ -557,14 +589,17 @@ reviewsToggle.addEventListener('click', () => {
 });
 reducedMotion.addEventListener('change', updateReviewsToggle);
 updateReviewsToggle();
-new IntersectionObserver(([entry]) => { reviewsVisible = entry.isIntersecting; }).observe(reviewTrack);
+new IntersectionObserver(([entry]) => {
+  reviewsVisible = entry.isIntersecting;
+  if (!reviewsVisible || reviewsPositioned) return;
+  reviewsPositioned = true;
+  const lower = reviewTracks[1];
+  reviewPositions[1] = lower.scrollWidth - lower.clientWidth;
+  lower.scrollTo({left: reviewPositions[1], behavior: 'instant'});
+}).observe(reviewWindow);
 setInterval(() => {
-  if (!reviewsVisible || reviewsPaused || reducedMotion.matches || document.hidden || reviewDialog.open ||
-      reviewsSection.matches(':hover') || reviewsSection.contains(document.activeElement) || Date.now() - lastReviewInput < 7500) return;
-  if (reviewTrack.scrollLeft >= reviewTrack.scrollWidth - reviewTrack.clientWidth - 4) reviewDirection = -1;
-  if (reviewTrack.scrollLeft <= 4) reviewDirection = 1;
-  slideReviews(reviewDirection);
-}, 5150);
+  if (!reviewFrame && reviewsVisible && !reviewsPaused && !reducedMotion.matches) reviewFrame = requestAnimationFrame(driftReviews);
+}, 250);
 
 one('.review-close', reviewDialog).addEventListener('click', () => reviewDialog.close());
 reviewDialog.addEventListener('click', event => {
