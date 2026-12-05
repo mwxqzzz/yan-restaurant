@@ -7,9 +7,9 @@
   <title>YAN | Современная китайская кухня</title>
   <link rel="icon" href="assets/yan.svg" type="image/svg+xml">
   <link rel="preload" href="assets/hero.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=orbit">
+  <link rel="stylesheet" href="styles.css?v=orbit-controls">
   <script defer src="menu-data.js?v=visit"></script>
-  <script defer src="app.js?v=orbit"></script>
+  <script defer src="app.js?v=orbit-controls"></script>
   <script defer src="booking.js?v=visit2"></script>
 </head>
 <body>
@@ -85,6 +85,14 @@
         </div>
         <div class="dish-stage" id="dish-stage" role="region" aria-label="Карусель фирменных блюд" aria-roledescription="карусель">
           <div class="orbit" aria-hidden="true"></div>
+          <div class="dish-turn-controls" role="group" aria-label="Листать блюда">
+            <button class="dish-turn" type="button" data-turn="-1" aria-label="Предыдущее блюдо">
+              <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M24 17C18 17 11 14 5 8m0 0 8 1M5 8l2 8"/></svg>
+            </button>
+            <button class="dish-turn" type="button" data-turn="1" aria-label="Следующее блюдо">
+              <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M24 17C18 17 11 14 5 8m0 0 8 1M5 8l2 8"/></svg>
+            </button>
+          </div>
           <button class="plate" type="button" data-dish="0" aria-label="Вок с уткой" aria-current="true" style="--x:50%;--y:64%;--scale:1;--rotation:0deg;--depth:4"><img src="assets/wok.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="1" aria-label="Димсамы с креветкой" style="--x:25%;--y:30%;--scale:.58;--rotation:-22deg;--depth:2"><img src="assets/dimsum.webp" width="700" height="700" alt="" loading="lazy"></button>
           <button class="plate" type="button" data-dish="2" aria-label="Ролл с лососем и юдзу" style="--x:75%;--y:30%;--scale:.58;--rotation:22deg;--depth:2"><img src="assets/salmon.webp" width="700" height="700" alt="" loading="lazy"></button>

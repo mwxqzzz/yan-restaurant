@@ -635,3 +635,39 @@ h2 em{font-style:normal}
 
 .ingredient-piece{position:absolute;inset:50% auto auto 50%;z-index:2;aspect-ratio:1;pointer-events:none;background:url("assets/wok-pieces.webp") no-repeat;background-size:400% 400%;filter:drop-shadow(0 4px 4px #130b0780)}
 .seasoning-piece{background-image:none;border-radius:50%;filter:none}
+
+.dish-turn-controls{position:absolute;z-index:102;inset:auto 5% 8%;display:flex;justify-content:space-between;pointer-events:none}
+.dish-turn{position:relative;isolation:isolate;display:grid;place-items:center;width:clamp(47px,5vw,62px);aspect-ratio:1;padding:0;border:1px solid #e6bb8a76;border-radius:50%;background:radial-gradient(circle at 35% 25%,#503122,#201510 72%);color:#f5d3ab;box-shadow:0 7px 20px #10090588;pointer-events:auto;transition:background .35s,color .35s,box-shadow .35s,scale .32s var(--ease-out)}
+.dish-turn::before{content:"";position:absolute;inset:-5px;border:1px solid transparent;border-top-color:#e7ba89;border-left-color:#c3895b;border-radius:50%;transform:rotate(-24deg);transition:transform .45s var(--ease-out)}
+.dish-turn[data-turn="1"]::before{border-left-color:transparent;border-right-color:#c3895b;transform:rotate(24deg)}
+.dish-turn svg{width:53%;height:53%;stroke-width:1.6;transition:translate .35s var(--ease-out)}
+.dish-turn[data-turn="1"] svg{scale:-1 1}
+.dish-turn:is(:hover,:focus-visible){background:#6f4329;color:#fff0db;box-shadow:0 0 22px #e4a46a55}
+.dish-turn:is(:hover,:focus-visible)::before{transform:rotate(-55deg)}
+.dish-turn[data-turn="1"]:is(:hover,:focus-visible)::before{transform:rotate(55deg)}
+.dish-turn:is(:hover,:focus-visible) svg{translate:-2px -2px}
+.dish-turn[data-turn="1"]:is(:hover,:focus-visible) svg{translate:2px -2px}
+.dish-turn:active{scale:.94}
+
+.signature{--assembly-scroll:clamp(152px,27svh,245px)}
+.signature.scrubbed{min-height:0}
+.signature.scrubbed::after{content:"";display:block;height:var(--assembly-scroll)}
+.signature-grid,.scrubbed .signature-grid{min-height:0;align-content:start;padding-block:clamp(30px,4vw,47px)}
+.signature-copy{padding-block:0}
+.assembly{margin-bottom:0}
+@media(min-width:761px) and (max-width:1024px) and (min-height:850px) and (orientation:portrait){
+  .signature{--assembly-scroll:clamp(145px,18svh,200px)}
+  .signature-grid,.scrubbed .signature-grid{padding-block:37px 28px}
+  .assembly{max-width:min(100%,560px,53svh)}
+}
+@media(max-width:760px){
+  .dish-turn-controls{inset:auto 4px 9%}
+  .dish-turn{width:44px}
+  .dish-turn::before{inset:-3px}
+  .signature{--assembly-scroll:clamp(100px,16svh,145px)}
+  .signature-grid,.scrubbed .signature-grid{gap:2px;padding-block:26px 17px}
+  .signature-copy>p{margin-bottom:7px}
+}
+@media(max-height:555px){
+  .signature-grid,.scrubbed .signature-grid{padding-block:11px 8px}
+}

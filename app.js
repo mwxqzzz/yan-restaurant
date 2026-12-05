@@ -51,6 +51,7 @@ const parallaxMedia = all('.gallery-item, .last-call');
 const quickAccess = one('.quick-access');
 const headerSections = all('main > section');
 const bookingSection = one('#booking');
+const turnControls = one('.dish-turn-controls');
 let scrubAssembly = () => {};
 function updateScroll() {
   const headerLine = header.offsetHeight * .56;
@@ -59,8 +60,10 @@ function updateScroll() {
     (currentSection?.classList.contains('light') || currentSection === bookingSection));
   const bookingBounds = bookingSection.getBoundingClientRect();
   const overMobileForm = innerWidth <= 760 && bookingBounds.top < innerHeight * .7 && bookingBounds.bottom > innerHeight * .5;
+  const controlsBounds = turnControls.getBoundingClientRect();
+  const overDishControls = controlsBounds.top < innerHeight && controlsBounds.bottom > innerHeight - 77;
   const showQuickAccess = (scrollY > hero.offsetHeight * .63 && !overMobileForm &&
-    !(innerWidth <= 760 && currentSection?.id === 'featured')) || quickAccess.open;
+    !overDishControls && !(innerWidth <= 760 && currentSection?.id === 'featured')) || quickAccess.open;
   quickAccess.classList.toggle('arrived', showQuickAccess);
   quickAccess.inert = !showQuickAccess && !quickAccess.contains(document.activeElement);
   if (!reducedMotion.matches) {
@@ -141,6 +144,9 @@ const dishSelectors = featured.map((dish, index) => {
   plates[index].addEventListener('click', () => chooseDish(index));
   return button;
 });
+all('.dish-turn', stage).forEach(button => {
+  button.addEventListener('click', () => chooseDish(activeDish + Number(button.dataset.turn)));
+});
 
 function paintDishes() {
   const {clientWidth: width, clientHeight: height} = stage;
@@ -219,11 +225,11 @@ stage.addEventListener('keydown', event => {
   if (!step) return;
   event.preventDefault();
   chooseDish(activeDish + step);
-  plates[activeDish].focus({preventScroll: true});
+  if (!event.target.closest('.dish-turn')) plates[activeDish].focus({preventScroll: true});
 });
 stage.addEventListener('dragstart', event => event.preventDefault());
 stage.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !event.isPrimary) return;
+  if (event.button !== 0 || !event.isPrimary || event.target.closest('.dish-turn')) return;
   drag = {id: event.pointerId, x: event.clientX, y: event.clientY, position: dishPosition, target: dishTarget,
     moved: false, lastX: event.clientX, lastAt: event.timeStamp, velocity: 0};
 });
@@ -276,7 +282,6 @@ chooseDish(0, true);
 const assembly = one('#assembly');
 const signature = one('.signature');
 const signatureScene = one('.signature-grid', signature);
-const compactSignature = matchMedia('(max-width: 760px) and (min-height: 556px)');
 
 const completeDish = one('.assembled', assembly);
 const smooth = (from, to, value) => {
@@ -348,9 +353,12 @@ function animateAssembly(time) {
 scrubAssembly = () => {
   if (reducedMotion.matches) return;
   const rect = signature.getBoundingClientRect();
-  const leadIn = compactSignature.matches ? Math.min(165, innerHeight * .2) : 0;
-  const travel = Math.max(1, rect.height - signatureScene.offsetHeight) + leadIn;
-  assemblyTarget = Math.max(0, Math.min(1, (header.offsetHeight + leadIn - rect.top) / travel));
+  const headerHeight = header.offsetHeight;
+  const leadIn = Math.min(285, innerHeight * .33);
+  const travel = Math.max(1, rect.height - signatureScene.offsetHeight);
+  const offset = headerHeight - rect.top;
+  const approach = Math.max(0, Math.min(1, (offset + leadIn) / leadIn));
+  assemblyTarget = offset < 0 ? approach * .42 : .42 + .58 * Math.min(1, offset / travel);
   if (rect.bottom <= header.offsetHeight || rect.top >= innerHeight) {
     cancelAnimationFrame(assemblyFrame);
     assemblyFrame = 0;
