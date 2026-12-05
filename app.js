@@ -251,41 +251,63 @@ chooseDish(0, true);
 const assembly = one('#assembly');
 const signature = one('.signature');
 const signatureScene = one('.signature-grid', signature);
-const ingredients = all('.ingredient', assembly);
+const compactSignature = matchMedia('(max-width: 760px) and (min-height: 556px)');
+
 const completeDish = one('.assembled', assembly);
 const smooth = (from, to, value) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-const ingredientStart = [
-  [-.31, -.29, -35], [.16, -.32, 13], [.33, -.02, 28],
-  [.27, .31, 18], [-.10, .28, 9], [-.36, .12, -10]
+
+const ingredientGroups = [
+  {center: [-.30, -.27], size: 19, count: 7, row: 0},
+  {center: [.19, -.34], size: 6.4, count: 5, row: 2},
+  {center: [.32, -.01], size: 15, count: 4, row: 1},
+  {center: [.25, .31], size: 6.8, count: 6, row: 3},
+  {center: [-.11, .27], size: 19, count: 6, row: 0},
+  {center: [-.34, .18], size: 1.15, count: 12, row: null}
 ];
+const ingredients = ingredientGroups.flatMap(({center, size, count, row}, group) =>
+  Array.from({length: count}, (_, index) => {
+    const piece = document.createElement('span');
+    const spread = row === 1 ? .105 : row === 0 ? .080 : row === null ? .088 : .090;
+    const bearing = index * 2.39996 + group * .73;
+    const distance = spread * Math.sqrt((index + .7) / count);
+    const x = center[0] + (row === 1 ? (index - 1.5) * .041 : Math.cos(bearing) * distance);
+    const y = center[1] + (row === 1 ? (index - 1.5) * -.047 : Math.sin(bearing) * distance * .82);
+    const rotation = row === 1 ? -9 + index * 5 : Math.round(bearing * 57.3) % 360;
+    piece.className = row === null ? 'ingredient-piece seasoning-piece' : 'ingredient-piece';
+    piece.style.width = (size * (.78 + (index % 4) * .09)) + '%';
+    if (row !== null) piece.style.backgroundPosition = ((index % 4) / 3 * 100) + '% ' + (row / 3 * 100) + '%';
+    else piece.style.backgroundColor = index % 4 === 0 ? '#b25428' : '#debe7e';
+    assembly.append(piece);
+    return {piece, x, y, rotation, lag: (index % 5) * .018 + group * .009};
+  })
+);
 
 function paintAssembly(progress) {
-  const travel = Math.max(0, (progress - .29) / .71);
-  const plateFill = smooth(.61, .94, travel);
-  completeDish.style.opacity = plateFill;
-  assembly.style.setProperty('--label-opacity', 1 - smooth(.26, .37, progress));
-  ingredients.forEach((ingredient, index) => {
-    const [startX, startY, rotation] = ingredientStart[index];
-    const landing = smooth(.36, .98, travel);
-    const radius = 1 - .83 * landing;
-    const angle = Math.PI * 2.05 * smooth(0, .99, travel);
-    const x = (startX * Math.cos(angle) - startY * Math.sin(angle)) * radius;
-    const y = (startX * Math.sin(angle) + startY * Math.cos(angle)) * radius;
-    ingredient.style.left = (50 + x * 100) + '%';
-    ingredient.style.top = (50 + y * 100) + '%';
-    ingredient.style.transform = `translate(-50%,-50%) rotate(${rotation + travel * 120}deg) scale(${1 - landing * .48})`;
-    ingredient.style.opacity = 1 - smooth(.61, .98, travel);
+  const travel = Math.max(0, (progress - .23) / .77);
+  const {clientWidth, clientHeight} = assembly;
+  completeDish.style.opacity = smooth(.67, .98, travel);
+  assembly.style.setProperty('--label-opacity', 1 - smooth(.18, .30, progress));
+  ingredients.forEach(({piece, x, y, rotation, lag}) => {
+    const flight = Math.max(0, Math.min(1, (travel - lag) / (.94 - lag)));
+    const landing = smooth(.31, 1, flight);
+    const radius = 1 - .86 * landing;
+    const angle = Math.PI * 1.8 * smooth(0, 1, flight);
+    const horizontal = (x * Math.cos(angle) - y * Math.sin(angle)) * radius;
+    const vertical = (x * Math.sin(angle) + y * Math.cos(angle)) * radius;
+    piece.style.transform = `translate3d(${horizontal * clientWidth}px,${vertical * clientHeight}px,0) translate(-50%,-50%) rotate(${rotation + flight * 125}deg) scale(${1 - landing * .38})`;
+    piece.style.opacity = 1 - smooth(.69, 1, flight);
   });
 }
 
 scrubAssembly = () => {
   if (reducedMotion.matches) return;
   const rect = signature.getBoundingClientRect();
-  const travel = Math.max(1, rect.height - signatureScene.offsetHeight);
-  const progress = Math.max(0, Math.min(1, (header.offsetHeight - rect.top) / travel));
+  const leadIn = compactSignature.matches ? Math.min(165, innerHeight * .2) : 0;
+  const travel = Math.max(1, rect.height - signatureScene.offsetHeight) + leadIn;
+  const progress = Math.max(0, Math.min(1, (header.offsetHeight + leadIn - rect.top) / travel));
   if (progress === Number(assembly.dataset.progress)) return;
   assembly.dataset.progress = progress;
   paintAssembly(progress);
@@ -296,7 +318,10 @@ function updateAnimationPreference() {
   if (reducedMotion.matches) paintAssembly(1);
   else scrubAssembly();
 }
-new ResizeObserver(scrubAssembly).observe(signatureScene);
+new ResizeObserver(() => {
+  assembly.removeAttribute('data-progress');
+  scrubAssembly();
+}).observe(signatureScene);
 reducedMotion.addEventListener('change', updateAnimationPreference);
 updateAnimationPreference();
 
@@ -306,7 +331,6 @@ const menuResults = one('#menu-results');
 const menuDialog = one('#menu-dialog');
 let menuOpener;
 let selectedCategory = 'all';
-let fullMenu = false;
 let menuHeightAnimation;
 const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е').trim();
 
@@ -350,10 +374,10 @@ function makeSlidingChoice(group, selected) {
 function renderMenu(animate = false) {
   const query = normalize(search.value).split(/\s+/).filter(Boolean);
   const categories = menu.filter(group => selectedCategory === 'all' || selectedCategory === group.id);
-  const limited = !fullMenu && selectedCategory === 'all' && !query.length;
+  const limited = selectedCategory === 'all' && !query.length;
   const results = document.createDocumentFragment();
   let matchCount = 0;
-  const groupsToShow = limited ? categories.slice(0, 3) : categories;
+  const groupsToShow = limited ? [{title: '', dishes: featured}] : categories;
   groupsToShow.forEach(group => {
     const matching = group.dishes.filter(dish => {
       const searchable = normalize(`${group.title} ${group.keywords ?? ''} ${dish.name} ${dish.description}`);
@@ -367,7 +391,7 @@ function renderMenu(animate = false) {
     title.textContent = group.title;
     const list = document.createElement('div');
     list.className = 'menu-items';
-    (limited ? matching.slice(0, 2) : matching).forEach(dish => {
+    matching.forEach(dish => {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'menu-entry';
@@ -397,28 +421,15 @@ function renderMenu(animate = false) {
       row.addEventListener('click', () => showMenuDish(dish, row));
       list.append(row);
     });
-    section.append(title, list);
+    if (group.title) section.append(title);
+    section.append(list);
     results.append(section);
   });
   if (!matchCount) {
     const empty = document.createElement('p');
     empty.className = 'empty-results';
-    empty.textContent = 'Ничего не нашлось. Попробуйте другое слово или выберите «Все блюда»';
+    empty.textContent = 'Ничего не нашлось. Попробуйте другое слово или выберите «Популярные блюда»';
     results.append(empty);
-  }
-  if (selectedCategory === 'all' && !query.length) {
-    const more = document.createElement('button');
-    more.type = 'button';
-    more.className = 'button light-outline menu-more';
-    more.textContent = limited ? 'Показать все блюда' : 'Свернуть список';
-    more.addEventListener('click', () => {
-      fullMenu = limited;
-      const content = renderMenu(true);
-      one('.menu-more', content).focus({preventScroll: true});
-      if (fullMenu) all('.menu-group', content)[3]?.scrollIntoView({block: 'nearest'});
-      else one('#menu').scrollIntoView();
-    });
-    results.append(more);
   }
   const incoming = document.createElement('div');
   incoming.className = 'menu-content';
@@ -447,7 +458,7 @@ function renderMenu(animate = false) {
 }
 
 const moveMenuIndicator = makeSlidingChoice(menuTabs, () => one('button[aria-pressed="true"]', menuTabs));
-[{id: 'all', title: 'Все блюда'}, ...menu].forEach(group => {
+[{id: 'all', title: 'Популярные блюда'}, ...menu].forEach(group => {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = group.title;
@@ -510,11 +521,11 @@ const reviews = [
 const reviewWindow = one('#review-track');
 const reviewTracks = all('.review-track', reviewWindow);
 const reviewDialog = one('#review-dialog');
-const reviewsToggle = one('#reviews-toggle');
+
 let reviewOpener;
-let reviewsPaused = false;
-let lastReviewInput = 0;
-let reviewsVisible = false;
+
+
+
 
 function setRating(element, rating) {
   element.textContent = '★'.repeat(rating) + '☆'.repeat(5 - rating);
@@ -529,7 +540,7 @@ function displayReview(review, opener) {
   one('p', reviewDialog).textContent = review.extra;
   reviewDialog.showModal();
 }
-reviews.forEach((review, index) => {
+const reviewCards = reviews.map(review => {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'review-card';
@@ -537,69 +548,100 @@ reviews.forEach((review, index) => {
   card.innerHTML = `<span class="review-person"><span class="review-initial" aria-hidden="true">${review.name[0]}</span><strong>${review.name}</strong><span class="stars"></span></span><span class="review-occasion">${review.occasion}</span><span class="review-quote">«${review.quote}»</span><span class="review-read">Читать отзыв <svg aria-hidden="true"><use href="#right"/></svg></span>`;
   setRating(one('.stars', card), review.rating);
   card.addEventListener('click', () => displayReview(review, card));
-  reviewTracks[index < 5 ? 0 : 1].append(card);
+  return card;
 });
+
+const reviewLayout = matchMedia('(max-width: 760px)');
 const reviewVelocity = [1, -1];
-const reviewPositions = reviewTracks.map(track => track.scrollLeft);
-let reviewsPositioned = false;
 let reviewFrame = 0;
-let lastReviewFrame = 0;
-function driftReviews(time) {
+let reviewDrag;
+let lastReviewInput = 0;
+let reviewsVisible = false;
+
+function stopReviews() {
+  cancelAnimationFrame(reviewFrame);
   reviewFrame = 0;
-  if (!reviewsVisible || reviewsPaused || reducedMotion.matches || document.hidden || reviewDialog.open ||
-      reviewWindow.matches(':hover') || reviewWindow.contains(document.activeElement) ||
-      Date.now() - lastReviewInput < 2400) {
-    lastReviewFrame = 0;
-    return;
+}
+function startReviews() {
+  stopReviews();
+  if (!reviewsVisible || reducedMotion.matches || reviewWindow.matches(':hover') ||
+      reviewWindow.contains(document.activeElement) || document.hidden || Date.now() - lastReviewInput < 5000) return;
+  const tracks = reviewTracks.filter(track => !track.hidden);
+  const start = performance.now();
+  const origins = tracks.map(track => track.scrollLeft);
+  function drift(time) {
+    const progress = Math.min(1, (time - start) / 4800);
+    const easing = .5 - Math.cos(progress * Math.PI) / 2;
+    tracks.forEach((track, index) => {
+      const end = track.scrollWidth - track.clientWidth;
+      const direction = origins[index] <= 1 ? 1 : origins[index] >= end - 1 ? -1 : reviewVelocity[index];
+      const distance = (reviewLayout.matches ? track.firstElementChild.offsetWidth + 9 : 128) * easing;
+      track.scrollLeft = Math.min(end, Math.max(0, origins[index] + distance * direction));
+    });
+    reviewFrame = progress < 1 ? requestAnimationFrame(drift) : 0;
   }
-  const elapsed = lastReviewFrame ? Math.min(time - lastReviewFrame, 35) : 0;
-  lastReviewFrame = time;
-  reviewTracks.forEach((track, index) => {
-    const end = track.scrollWidth - track.clientWidth;
-    if (Math.abs(reviewPositions[index] - track.scrollLeft) > 3) reviewPositions[index] = track.scrollLeft;
-    if (reviewPositions[index] >= end - .2) reviewVelocity[index] = -1;
-    else if (reviewPositions[index] <= .2) reviewVelocity[index] = 1;
-    reviewPositions[index] = Math.min(end, Math.max(0, reviewPositions[index] + elapsed * .022 * reviewVelocity[index]));
-    track.scrollLeft = reviewPositions[index];
-  });
-  reviewFrame = requestAnimationFrame(driftReviews);
+  reviewFrame = requestAnimationFrame(drift);
 }
-all('[data-review-step]').forEach(button => button.addEventListener('click', () => {
-  lastReviewInput = Date.now();
-  reviewTracks.forEach((track, index) => {
-    const direction = Number(button.dataset.reviewStep) * (index === 0 ? 1 : -1);
-    const end = track.scrollWidth - track.clientWidth;
-    const left = track.scrollLeft;
-    const target = left + direction * (track.firstElementChild.offsetWidth + 12);
-    const wrapped = direction > 0 && left >= end - 2 ? 0 : direction < 0 && left <= 2 ? end : target;
-    track.scrollTo({left: wrapped, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
-  });
-}));
-['pointerdown', 'wheel', 'keydown'].forEach(type => reviewWindow.addEventListener(type, () => {
-  lastReviewInput = Date.now();
-}, {passive: true}));
-function updateReviewsToggle() {
-  reviewsToggle.hidden = reducedMotion.matches;
-  reviewsToggle.setAttribute('aria-label', reviewsPaused ? 'Запустить прокрутку отзывов' : 'Приостановить прокрутку отзывов');
-  one('use', reviewsToggle).setAttribute('href', reviewsPaused ? '#play' : '#pause');
+function arrangeReviewTracks() {
+  const mobile = reviewLayout.matches;
+  reviewCards.forEach((card, index) => reviewTracks[mobile || index < 5 ? 0 : 1].append(card));
+  reviewTracks[1].hidden = mobile;
+  if (!mobile) reviewTracks[1].scrollLeft = reviewTracks[1].scrollWidth;
+  if (reviewsVisible) startReviews();
 }
-reviewsToggle.addEventListener('click', () => {
-  reviewsPaused = !reviewsPaused;
-  updateReviewsToggle();
+reviewLayout.addEventListener('change', arrangeReviewTracks);
+reducedMotion.addEventListener('change', startReviews);
+arrangeReviewTracks();
+
+function interruptReviews() {
+  stopReviews();
+  lastReviewInput = Date.now();
+}
+reviewWindow.addEventListener('focusin', interruptReviews);
+reviewWindow.addEventListener('pointerenter', stopReviews);
+reviewWindow.addEventListener('pointerleave', startReviews);
+reviewWindow.addEventListener('wheel', event => {
+  if (event.deltaX || event.shiftKey) interruptReviews();
+}, {passive: true});
+reviewWindow.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const track = event.target.closest('.review-track');
+  if (!track) return;
+  event.preventDefault();
+  interruptReviews();
+  track.scrollBy({left: event.key === 'ArrowRight' ? 200 : -200, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
 });
-reducedMotion.addEventListener('change', updateReviewsToggle);
-updateReviewsToggle();
+reviewTracks.forEach(track => {
+  track.addEventListener('pointerdown', event => {
+    interruptReviews();
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    reviewDrag = {track, id: event.pointerId, x: event.clientX, left: track.scrollLeft, moved: false};
+  });
+  track.addEventListener('pointermove', event => {
+    if (reviewDrag?.track !== track || event.pointerId !== reviewDrag.id) return;
+    if (event.buttons !== 1) { reviewDrag = null; return; }
+    const distance = event.clientX - reviewDrag.x;
+    if (!reviewDrag.moved && Math.abs(distance) < 7) return;
+    if (!reviewDrag.moved) {
+      reviewDrag.moved = true;
+      track.setPointerCapture(event.pointerId);
+      track.classList.add('is-dragging');
+    }
+    track.scrollLeft = reviewDrag.left - distance;
+  });
+  const finishDrag = () => {
+    track.classList.remove('is-dragging');
+    reviewDrag = null;
+  };
+  track.addEventListener('pointerup', finishDrag);
+  track.addEventListener('pointercancel', finishDrag);
+  track.addEventListener('lostpointercapture', finishDrag);
+});
 new IntersectionObserver(([entry]) => {
   reviewsVisible = entry.isIntersecting;
-  if (!reviewsVisible || reviewsPositioned) return;
-  reviewsPositioned = true;
-  const lower = reviewTracks[1];
-  reviewPositions[1] = lower.scrollWidth - lower.clientWidth;
-  lower.scrollTo({left: reviewPositions[1], behavior: 'instant'});
-}).observe(reviewWindow);
-setInterval(() => {
-  if (!reviewFrame && reviewsVisible && !reviewsPaused && !reducedMotion.matches) reviewFrame = requestAnimationFrame(driftReviews);
-}, 250);
+  if (reviewsVisible) startReviews();
+  else stopReviews();
+}, {threshold: .16}).observe(reviewWindow);
 
 one('.review-close', reviewDialog).addEventListener('click', () => reviewDialog.close());
 reviewDialog.addEventListener('click', event => {
@@ -609,6 +651,26 @@ reviewDialog.addEventListener('click', event => {
   }
 });
 reviewDialog.addEventListener('close', () => reviewOpener?.focus({preventScroll: true}));
+
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+let litSurface;
+document.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'mouse' || !finePointer.matches) return;
+  const surface = event.target.closest('.menu-entry, .review-card, .gallery-item, .occasion-grid article, .booking-form, .site-header .button');
+  if (surface !== litSurface) {
+    litSurface?.classList.remove('is-lit');
+    litSurface = surface;
+    litSurface?.classList.add('hover-light', 'is-lit');
+  }
+  if (!surface) return;
+  const bounds = surface.getBoundingClientRect();
+  surface.style.setProperty('--light-x', event.clientX - bounds.left + 'px');
+  surface.style.setProperty('--light-y', event.clientY - bounds.top + 'px');
+}, {passive: true});
+document.documentElement.addEventListener('pointerleave', () => {
+  litSurface?.classList.remove('is-lit');
+  litSurface = null;
+});
 
 all('.faq details').forEach(disclosure => {
   const answer = one('p', disclosure);

@@ -9,7 +9,7 @@
   const indicators = Array.from(form.querySelectorAll('.booking-progress li'));
   const previousButton = form.querySelector('#booking-back');
   const nextButton = form.querySelector('#booking-next');
-  const nextLabels = ['Выбрать дату и время', 'Перейти к контактам', 'Показать демо-заявку'];
+  const nextLabels = ['Выбрать дату и время', 'Перейти к контактам', 'Проверить данные'];
   let currentStep = 0;
   const minskFormat = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -84,13 +84,6 @@
   phone.addEventListener('input', () => phone.setCustomValidity(''));
   guestName.addEventListener('input', () => guestName.setCustomValidity(''));
   previousButton.addEventListener('click', () => selectStep(currentStep - 1));
-  document.querySelector('#booking-example').addEventListener('click', () => {
-    guestName.value = 'Анна';
-    phone.value = '+375 29 000-00-00';
-    guestName.setCustomValidity('');
-    phone.setCustomValidity('');
-  });
-
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (currentStep > 0) updateTimeOptions();
@@ -110,7 +103,7 @@
     if (!form.reportValidity()) return;
 
     const day = dateFormat.format(new Date(`${date.value}T12:00:00Z`));
-    status.textContent = `${day}, ${time.value}, ${guests.selectedOptions[0].textContent}. Бронь в реальном ресторане не создаётся`;
+    status.textContent = `${day}, ${time.value} · ${guests.selectedOptions[0].textContent}`;
     guestName.value = '';
     phone.value = '';
     form.hidden = true;
