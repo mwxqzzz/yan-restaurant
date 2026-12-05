@@ -8,10 +8,14 @@ const cycle = (value, size) => ((value % size) + size) % size;
 
 const header = one('.site-header');
 const themeToggle = one('#theme-toggle');
+const navDrawer = one('#nav-drawer');
+const drawerTheme = one('.drawer-theme', navDrawer);
 function updateThemeToggle() {
   const dark = document.documentElement.dataset.theme === 'dark';
   themeToggle.setAttribute('aria-pressed', dark);
   one('use', themeToggle).setAttribute('href', dark ? '#sun' : '#moon');
+  one('use', drawerTheme).setAttribute('href', dark ? '#sun' : '#moon');
+  one('span', drawerTheme).textContent = dark ? 'Светлая тема' : 'Тёмная тема';
   one('meta[name="theme-color"]').content = dark ? '#151310' : '#eee2d2';
 }
 themeToggle.addEventListener('click', () => {
@@ -24,24 +28,34 @@ themeToggle.addEventListener('click', () => {
 updateThemeToggle();
 const nav = one('.main-nav');
 const navToggle = one('.nav-toggle');
-function setNavigation(open) {
-  nav.classList.toggle('open', open);
-  navToggle.setAttribute('aria-expanded', open);
-  navToggle.setAttribute('aria-label', open ? 'Закрыть навигацию' : 'Открыть навигацию');
-  one('use', navToggle).setAttribute('href', open ? '#close' : '#open-nav');
-}
-navToggle.addEventListener('click', () => setNavigation(!nav.classList.contains('open')));
-nav.addEventListener('click', event => {
-  if (event.target.closest('a')) setNavigation(false);
+const drawerNav = one('nav', navDrawer);
+const drawerIcons = ['#flame', '#file', '#clock', '#pin'];
+all('a', nav).forEach((link, index) => {
+  const item = link.cloneNode(true);
+  item.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true"><use href="${drawerIcons[index]}"/></svg>`);
+  drawerNav.append(item);
 });
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && nav.classList.contains('open')) {
-    setNavigation(false);
-    navToggle.focus();
+navToggle.addEventListener('click', () => {
+  all('a', drawerNav).forEach((link, index) => {
+    if (all('a', nav)[index].classList.contains('is-active')) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+  navDrawer.showModal();
+  navToggle.setAttribute('aria-expanded', 'true');
+});
+navDrawer.addEventListener('close', () => navToggle.setAttribute('aria-expanded', 'false'));
+one('.nav-drawer-close', navDrawer).addEventListener('click', () => navDrawer.close());
+drawerTheme.addEventListener('click', () => themeToggle.click());
+navDrawer.addEventListener('click', event => {
+  if (event.target === navDrawer && event.clientX < navDrawer.getBoundingClientRect().left) {
+    navDrawer.close();
   }
 });
-document.addEventListener('click', event => {
-  if (!header.contains(event.target)) setNavigation(false);
+drawerNav.addEventListener('click', event => {
+  if (event.target.closest('a')) navDrawer.close();
+});
+matchMedia('(max-width: 760px)').addEventListener('change', event => {
+  if (!event.matches && navDrawer.open) navDrawer.close();
 });
 
 const hero = one('.hero');

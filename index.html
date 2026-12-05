@@ -7,9 +7,9 @@
   <title>YAN | Современная китайская кухня</title>
   <link rel="icon" href="assets/yan.svg" type="image/svg+xml">
   <link rel="preload" href="assets/hero.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=orbit-controls">
+  <link rel="stylesheet" href="styles.css?v=drawer">
   <script defer src="menu-data.js?v=visit"></script>
-  <script defer src="app.js?v=review-loop"></script>
+  <script defer src="app.js?v=drawer"></script>
   <script defer src="booking.js?v=visit2"></script>
 </head>
 <body>
@@ -34,9 +34,17 @@
         <a href="#atmosphere">Зал и терраса</a><a href="#menu">Меню</a><a href="#booking">Столик</a><a href="#contacts">Адрес</a>
       </nav>
       <div class="header-actions"><button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false"><svg aria-hidden="true"><use href="#moon"/></svg></button><a class="button primary header-book" href="#booking">Выбрать дату</a></div>
-      <button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Открыть навигацию"><svg><use href="#open-nav"/></svg></button>
+      <button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-haspopup="dialog" aria-label="Открыть навигацию"><svg aria-hidden="true"><use href="#open-nav"/></svg></button>
     </div>
   </header>
+  <dialog class="nav-drawer" id="nav-drawer" aria-label="Меню сайта">
+    <div class="nav-drawer-heading">
+      <span class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#flame"/></svg>YAN</span>
+      <button class="icon-button nav-drawer-close" type="button" aria-label="Закрыть меню" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <nav aria-label="Разделы сайта"></nav>
+    <div class="nav-drawer-footer"><button class="button light-outline drawer-theme" type="button"><svg aria-hidden="true"><use href="#moon"/></svg><span>Тёмная тема</span></button></div>
+  </dialog>
   <main id="main">
     <section class="hero dark" id="top" aria-labelledby="hero-title">
       <div class="hero-art" aria-hidden="true">
