@@ -150,13 +150,14 @@ all('.dish-turn', stage).forEach(button => {
 
 function paintDishes() {
   const {clientWidth: width, clientHeight: height} = stage;
+  const betweenDishes = Math.abs(Math.sin(Math.PI * dishPosition)) ** 3;
   plates.forEach((plate, index) => {
     const angle = (index - dishPosition) * 2 * Math.PI / plates.length;
     const depth = (1 + Math.cos(angle)) / 2;
-    const x = width * (.5 + .425 * Math.sin(angle));
-    const y = height * (.17 + .45 * depth);
+    const x = width * (.5 + .40 * Math.sin(angle));
+    const y = height * (.19 + .43 * depth);
     // At equal depth, adjacent rims must clear each other before the layers swap.
-    const scale = .28 + .72 * depth ** 3;
+    const scale = .28 + (.72 - .078 * betweenDishes) * depth ** 3;
     plate.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale}) rotate(${Math.sin(angle) * 15}deg)`;
     plate.style.setProperty('--plate-blur', depth > .996 ? 'none' : `blur(${(1 - depth) * 6}px) brightness(${.69 + depth * .31})`);
     plate.style.zIndex = Math.round(depth * 100);
@@ -601,15 +602,19 @@ function displayReview(review, opener) {
   one('p', reviewDialog).textContent = review.extra;
   reviewDialog.showModal();
 }
-const reviewCards = reviews.map(review => {
+const reviewCards = reviews.map((review, index) => {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'review-card';
+  card.dataset.review = index;
   card.setAttribute('aria-haspopup', 'dialog');
   card.innerHTML = `<span class="review-person"><span class="review-initial" aria-hidden="true">${review.name[0]}</span><strong>${review.name}</strong><span class="stars"></span></span><span class="review-occasion">${review.occasion}</span><span class="review-quote">«${review.quote}»</span><span class="review-read">Читать отзыв <svg aria-hidden="true"><use href="#right"/></svg></span>`;
   setRating(one('.stars', card), review.rating);
-  card.addEventListener('click', () => displayReview(review, card));
   return card;
+});
+reviewWindow.addEventListener('click', event => {
+  const card = event.target.closest('.review-card');
+  if (card) displayReview(reviews[Number(card.dataset.review)], card);
 });
 
 
@@ -620,7 +625,8 @@ const reviewMotion = reviewTracks.map((track, index) => {
   let frame = 0;
   let restart = 0;
   let drag;
-  let direction = index === 0 ? 1 : -1;
+  const direction = index === 0 ? 1 : -1;
+  let loop = 0;
 
   function stop() {
     cancelAnimationFrame(frame);
@@ -631,21 +637,15 @@ const reviewMotion = reviewTracks.map((track, index) => {
   function start() {
     if (frame || restart || !reviewsVisible || track.hidden || reducedMotion.matches ||
         document.hidden || (reviewHover.matches && track.matches(':hover')) ||
-        track.contains(document.activeElement) || drag?.moved) return;
-    const end = track.scrollWidth - track.clientWidth;
-    if (end <= 0) return;
-    const origin = Math.max(0, Math.min(end, track.scrollLeft));
-    if (origin <= 1) direction = 1;
-    if (origin >= end - 1) direction = -1;
-    const stride = reviewLayout.matches ? track.firstElementChild.offsetWidth + 9 : 128;
-    const distance = Math.min(stride, direction > 0 ? end - origin : origin);
-    const started = performance.now();
+        track.querySelector(':focus-visible') || !loop || drag?.moved) return;
+    let position = track.scrollLeft;
+    let previousTime = performance.now();
     function drift(time) {
-      const progress = Math.min(1, (time - started) / 4800);
-      const eased = .5 - Math.cos(progress * Math.PI) / 2;
-      track.scrollLeft = origin + direction * distance * eased;
-      frame = progress < 1 ? requestAnimationFrame(drift) : 0;
-      if (!frame && !reviewLayout.matches) start();
+      const elapsed = Math.min(40, time - previousTime);
+      previousTime = time;
+      position = loop + cycle(position - loop + elapsed * .028 * direction, loop);
+      track.scrollLeft = position;
+      frame = requestAnimationFrame(drift);
     }
     frame = requestAnimationFrame(drift);
   }
@@ -658,8 +658,12 @@ const reviewMotion = reviewTracks.map((track, index) => {
   }
 
   track.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') stop(); });
-  track.addEventListener('pointerleave', start);
-  track.addEventListener('focusin', stop);
+  track.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'mouse') return;
+    stop();
+    start();
+  });
+  track.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) stop(); });
   track.addEventListener('focusout', event => {
     if (!track.contains(event.relatedTarget)) queueMicrotask(start);
   });
@@ -698,7 +702,20 @@ const reviewMotion = reviewTracks.map((track, index) => {
   track.addEventListener('lostpointercapture', event => {
     if (event.target === track) finishDrag(event);
   });
-  return {start, stop};
+  function measure() {
+    const first = track.firstElementChild;
+    const middle = track.querySelector('.review-card:not([aria-hidden])');
+    if (track.hidden || !first || !middle) return;
+    const period = middle.offsetLeft - first.offsetLeft;
+    if (!period || period === loop) return;
+    const offset = loop ? cycle(track.scrollLeft - loop, loop) / loop : index * .38;
+    stop();
+    loop = period;
+    track.scrollLeft = loop * (1 + offset);
+    start();
+  }
+  new ResizeObserver(measure).observe(track);
+  return {start, stop, measure};
 });
 
 function refreshReviewMotion() {
@@ -709,9 +726,18 @@ function refreshReviewMotion() {
 }
 function arrangeReviewTracks() {
   const mobile = reviewLayout.matches;
-  reviewCards.forEach((card, index) => reviewTracks[mobile || index < 5 ? 0 : 1].append(card));
   reviewTracks[1].hidden = mobile;
-  if (!mobile) reviewTracks[1].scrollLeft = reviewTracks[1].scrollWidth;
+  reviewTracks.forEach((track, index) => {
+    const cards = mobile ? (index === 0 ? reviewCards : []) : reviewCards.slice(index * 5, index * 5 + 5);
+    const copies = () => cards.map(card => {
+      const clone = card.cloneNode(true);
+      clone.setAttribute('aria-hidden', 'true');
+      clone.tabIndex = -1;
+      return clone;
+    });
+    track.replaceChildren(...copies(), ...cards, ...copies());
+    reviewMotion[index].measure();
+  });
   refreshReviewMotion();
 }
 reviewLayout.addEventListener('change', arrangeReviewTracks);
@@ -731,7 +757,15 @@ reviewDialog.addEventListener('click', event => {
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) reviewDialog.close();
   }
 });
-reviewDialog.addEventListener('close', () => reviewOpener?.focus({preventScroll: true}));
+reviewDialog.addEventListener('close', () => {
+  const original = reviewCards[Number(reviewOpener?.dataset.review)];
+  if (!original) return;
+  const track = original.closest('.review-track');
+  if (reviewOpener.isConnected && reviewOpener !== original) {
+    track.scrollLeft += original.offsetLeft - reviewOpener.offsetLeft;
+  }
+  original.focus({preventScroll: true});
+});
 
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
 let litSurface;
