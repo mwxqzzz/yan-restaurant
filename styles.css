@@ -648,7 +648,7 @@ h2 em{font-style:normal}
 .dish-turn:active{scale:.94}
 
 html:has(.nav-drawer[open]){overflow:hidden}
-.nav-drawer{--drawer-pad:clamp(16px,5vw,26px);position:fixed;inset:0 0 0 auto;margin:0;width:min(25rem,88vw);height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-inline-start:1px solid var(--line);background:var(--paper);color:var(--ink);box-shadow:-16px 0 45px #10090540;overflow:auto;overscroll-behavior:contain;translate:100% 0;transition:translate .38s var(--ease-out),display .38s allow-discrete,overlay .38s allow-discrete}
+.nav-drawer{--drawer-pad:clamp(16px,5vw,26px);position:fixed;inset:0 0 0 auto;margin:0;width:min(20rem,76vw);height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-inline-start:1px solid var(--line);background:var(--paper);color:var(--ink);box-shadow:-16px 0 45px #10090540;overflow:auto;overscroll-behavior:contain;translate:100% 0;transition:translate .38s var(--ease-out),display .38s allow-discrete,overlay .38s allow-discrete}
 .nav-drawer[open]{display:flex;flex-direction:column;translate:0 0}
 .nav-drawer::backdrop{background:#140e0bb0;backdrop-filter:blur(4px);opacity:0;transition:opacity .38s,display .38s allow-discrete,overlay .38s allow-discrete}
 .nav-drawer[open]::backdrop{opacity:1}
